@@ -84,6 +84,7 @@
   #controls button, #controls select, #controls input { font: inherit; font-size: 13px; padding: 3px 7px; }
   .chip { border: 1px solid #0003; border-radius: 12px; color: #111; cursor: pointer; min-width: 52px; }
   .chip:nth-child(7) { color: #fff; }
+  .chip.otherchip { color: #fff; border-style: dashed; border-color: #fff8; }
   #right { display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
   #tabs { display: flex; border-bottom: 1px solid var(--line); }
   #tabs button { border: 0; background: none; padding: 8px 14px; font: inherit; cursor: pointer; color: var(--quiet); border-bottom: 2px solid transparent; }
@@ -189,7 +190,7 @@
       <div id="event"></div>
     </div>
     <div id="controls">
-      <div class="row"><b>Add a cube</b> to <select id="addwhere" title="Where a new cube goes: the pick zone, or straight into hole A, B or C (up to 3 per hole)"><option value="zone">the zone</option><option value="A">hole A</option><option value="B">hole B</option><option value="C">hole C</option></select>:<span id="chips" class="row"></span><button id="addother" title="A ball, bottle cap, toy brick or roll of tape: for the 'other' class">+ other object</button></div>
+      <div class="row"><b>Add a cube</b> to <select id="addwhere" title="Where a new cube goes: the pick zone, or straight into hole A, B or C (up to 3 per hole)"><option value="zone">the zone</option><option value="A">hole A</option><option value="B">hole B</option><option value="C">hole C</option></select>:<span id="chips" class="row"></span><button id="addother" title="A ball, bottle cap, toy brick or roll of tape: for the 'other' class. The black and brown cubes are also 'other'.">+ other object</button></div>
       <div class="row">
         <button id="random">New random scene</button>
         <select id="ncubes"><option>3</option><option>6</option><option selected>9</option></select> cubes
@@ -258,7 +259,7 @@
       <h3>The station</h3>
       <ul>
         <li>Drag the view to turn it, right-drag to pan, wheel to zoom.</li>
-        <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in.</li>
+        <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in. The <b>black (other)</b> and <b>brown (other)</b> cubes are for the "other" class in step 2 (key 0).</li>
         <li><b>Move the joints by hand</b> (top left of the 3D view) opens six joint sliders with − and + buttons (the Step list sets how far one press moves), and gripper buttons. It opens by itself when a program turns learning mode on. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
         <li>Click × on the camera picture to hide it, and <b>Show camera</b> to bring it back.</li>
         <li>In the camera windows the arrow keys work as in the lab (guided picks in step 4: LEFT/RIGHT turn the gripper, UP/DOWN change the height).</li>
@@ -287,6 +288,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261127-190737"></script>
+<script type="module" src="app.js?v=20261127-192230"></script>
 </body>
 </html>

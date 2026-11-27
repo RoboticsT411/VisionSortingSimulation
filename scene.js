@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261127-190737';
+import * as ARM from './arm.js?v=20261127-192230';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -27,7 +27,10 @@ const ARUCO = { 0: [[0,0,0,0,0,0],[0,1,0,1,1,0],[0,0,1,0,1,0],[0,0,0,1,1,0],[0,0
   2: [[0,0,0,0,0,0],[0,0,0,1,1,0],[0,0,0,1,1,0],[0,0,0,1,0,0],[0,1,1,0,1,0],[0,0,0,0,0,0]],
   3: [[0,0,0,0,0,0],[0,1,0,0,1,0],[0,1,0,0,1,0],[0,0,1,0,0,0],[0,0,1,1,0,0],[0,0,0,0,0,0]] };
 export const COLOURS = { red: '#d42f27', orange: '#f0812a', yellow: '#f3d23c', green: '#7f9c82',
-  blue: '#3b6fd0', purple: '#8b5bb5', pink: '#f1a6b8', white: '#f1f0ea' };
+  blue: '#3b6fd0', purple: '#8b5bb5', pink: '#f1a6b8', white: '#f1f0ea',
+  // not one of the sorting colours: cubes of these colours are labelled "other" (key 0) in step 2
+  black: '#2a2a2c', brown: '#7a4b2c' };
+export const OTHER_COLOURS = ['black', 'brown'];
 
 // Niryo One: Niryo's joint chain and meshes (arm.js). Poses are those of tool_link, as on the real robot.
 // Gripper 1: the grip point is 85 mm along the tool axis and 7.5 mm off it; fingers open to 27 mm.

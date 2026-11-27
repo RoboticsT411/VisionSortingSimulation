@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261127-190737';
-import * as R from './real.js?v=20261127-190737';
-import * as UI from './ui.js?v=20261127-190737';
+import * as S from './scene.js?v=20261127-192230';
+import * as R from './real.js?v=20261127-192230';
+import * as UI from './ui.js?v=20261127-192230';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-190737').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-190737`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261127-190737');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-192230').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-192230`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261127-192230');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -332,10 +332,12 @@ $('dockbar').addEventListener('pointerdown', e => {
 for (const t of ['terminal', 'files', 'help']) $('tab-' + t).onclick = () => showTab(t);
 
 // ---------------------------------------------------------------- station controls
-const COLOURS = Object.keys(S.COLOURS);
-for (const c of COLOURS) {
-  const b = document.createElement('button'); b.className = 'chip'; b.style.background = S.COLOURS[c]; b.title = 'Add a ' + c + ' cube';
-  b.textContent = c; b.onclick = () => S.addCubeTo(c, $('addwhere').value); $('chips').appendChild(b);
+const COLOURS = Object.keys(S.COLOURS).filter(c => !S.OTHER_COLOURS.includes(c));   // random scenes use the sorting colours only
+for (const c of Object.keys(S.COLOURS)) {
+  const other = S.OTHER_COLOURS.includes(c);
+  const b = document.createElement('button'); b.className = 'chip' + (other ? ' otherchip' : ''); b.style.background = S.COLOURS[c];
+  b.title = other ? 'Add a ' + c + ' cube: not a sorting colour, label it "other" (key 0) in step 2' : 'Add a ' + c + ' cube';
+  b.textContent = other ? c + ' (other)' : c; b.onclick = () => S.addCubeTo(c, $('addwhere').value); $('chips').appendChild(b);
 }
 $('random').onclick = () => S.randomScene(Number($('ncubes').value), $('sorted').checked ? ['red', 'yellow', 'green', 'red', 'yellow', 'green', 'blue', 'orange', 'white', 'pink', 'purple'] : COLOURS);
 $('addother').onclick = () => S.addObjectRandom();
