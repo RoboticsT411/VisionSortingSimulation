@@ -131,6 +131,7 @@ export function initScene(container, preview) {
   userCam.position.set(0.95, -0.62, 0.72);
   controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12);
   controls.minDistance = 0.15; controls.maxDistance = 3;      // zooming can no longer lose the robot
+  controls.enableZoom = false;      // the wheel zooms in even steps (setupPointer), whatever the mouse or touchpad sends
   controls.update();
 
   const g = GEO.camera;
@@ -192,6 +193,7 @@ export function setLighting(kind) {
 export function resetView() {
   userCam.position.set(0.95, -0.62, 0.72); userCam.up.set(0, 0, 1); controls.target.set(0.13, 0, 0.12); controls.update();
 }
+export function viewDistance() { return userCam.position.distanceTo(controls.target); }
 export function viewFrom(pos, look) { userCam.position.set(...pos); controls.target.set(...look); controls.update(); }
 export function setHand(on) { hand.visible = on; }
 
@@ -514,7 +516,7 @@ export async function robotCommand(cmd, args) {
     case 'get_pose': return { ok: true, data: currentPose() };
     case 'get_joints': return { ok: true, data: robot.joints.slice() };
     case 'get_learning_mode': return { ok: true, data: robot.learning };
-    case 'set_learning_mode': robot.learning = !!args[0]; changed(robot.learning ? 'Learning mode ON: drag on the platform to move the gripper; arrow keys, PgUp/PgDn and [ ] fine-tune.' : 'Learning mode OFF.'); return ok;
+    case 'set_learning_mode': robot.learning = !!args[0]; changed(robot.learning ? 'Learning mode ON: move the robot with "Move the joints by hand" (top left).' : 'Learning mode OFF.'); return ok;
   }
   return { ok: false, data: 'unknown command ' + cmd };
 }
@@ -556,14 +558,12 @@ function setupPointer(el) {
   const onPlane = (z = 0) => { plane.constant = -z; const p = new THREE.Vector3(); return ray.ray.intersectPlane(plane, p) ? p : null; };
   el.addEventListener('pointerdown', e => {
     if (e.button !== 0) return; pick(e);
-    if (robot.learning) { const p = onPlane(); if (p) { drag = { kind: 'arm' }; controls.enabled = false; moveGripperTo(p.x, p.y); } return; }
     const hits = ray.intersectObjects(cubes.filter(c => topOfStack(c) && c !== robot.held).map(c => c.mesh), true);
     if (hits.length) { const c = hits[0].object.userData.cube; select(c); drag = { kind: 'cube', c }; controls.enabled = false; }
   });
   el.addEventListener('pointermove', e => {
     if (!drag) return; pick(e); const p = onPlane(drag.kind === 'cube' ? 0.01 : 0); if (!p) return;
-    if (drag.kind === 'arm') moveGripperTo(p.x, p.y);
-    else { const c = drag.c; c.slot = null; c.x = p.x; c.y = p.y; if (!c.shape) { c.z = GEO.cube / 2; c.tilt = 0; } else c.z = Math.max(c.z, 0.005); placeCube(c); drag.moved = true; }
+    { const c = drag.c; c.slot = null; c.x = p.x; c.y = p.y; if (!c.shape) { c.z = GEO.cube / 2; c.tilt = 0; } else c.z = Math.max(c.z, 0.005); placeCube(c); drag.moved = true; }
   });
   window.addEventListener('pointerup', () => {
     if (drag && drag.kind === 'cube' && drag.moved && !drag.c.shape) {
@@ -579,20 +579,23 @@ function setupPointer(el) {
     }
     drag = null; controls.enabled = true;
   });
+  // Wheel: zoom in or out by the same step every time (10 %), between 15 cm and 3 m from the point looked at.
+  // Shift + wheel over a cube turns the cube 15° instead.
   el.addEventListener('wheel', e => {
-    pick(e); const hits = ray.intersectObjects(cubes.filter(c => !c.slot).map(c => c.mesh), true);
-    if (hits.length && !e.altKey) {
-      const c = hits[0].object.userData.cube; select(c); c.yaw += (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 15 : 5) * Math.PI / 180; placeCube(c);
-      e.preventDefault(); e.stopImmediatePropagation();
+    e.preventDefault();
+    if (e.shiftKey) {
+      pick(e); const hits = ray.intersectObjects(cubes.filter(c => !c.slot).map(c => c.mesh), true);
+      if (hits.length) { const c = hits[0].object.userData.cube; select(c); c.yaw += (e.deltaY + e.deltaX > 0 ? 1 : -1) * 15 * Math.PI / 180; placeCube(c); }
+      return;
     }
-  }, { capture: true, passive: false });
+    if (!e.deltaY) return;
+    const now = performance.now(); if (now - (el._lastZoom || 0) < 40) return; el._lastZoom = now;   // one step per notch
+    const off = userCam.position.clone().sub(controls.target), d = off.length();
+    const nd = Math.min(controls.maxDistance, Math.max(controls.minDistance, d * (e.deltaY > 0 ? 1.1 : 1 / 1.1)));
+    userCam.position.copy(controls.target).add(off.multiplyScalar(nd / d)); controls.update();
+  }, { passive: false });
   el.addEventListener('dblclick', e => { pick(e); const hits = ray.intersectObjects(cubes.filter(c => topOfStack(c)).map(c => c.mesh), true); if (hits.length) removeCube(hits[0].object.userData.cube); });
   el.tabIndex = 0;
-  el.addEventListener('keydown', e => {
-    if (!robot.learning) return; const s = e.shiftKey ? 0.005 : 0.001, map = { ArrowUp: [-s, 0, 0], ArrowDown: [s, 0, 0], ArrowLeft: [0, -s, 0], ArrowRight: [0, s, 0], PageUp: [0, 0, s], PageDown: [0, 0, -s] };
-    if (map[e.key]) { jog(...map[e.key], 0); e.preventDefault(); }
-    if (e.key === '[') jog(0, 0, 0, 2 * Math.PI / 180); if (e.key === ']') jog(0, 0, 0, -2 * Math.PI / 180);
-  });
 }
 
 // ---------------------------------------------------------------- station camera

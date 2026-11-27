@@ -156,7 +156,7 @@
 </header>
 <main>
   <section id="left">
-    <div id="view" title="Drag to turn the view, right-drag to pan, wheel to zoom. Drag a cube to move it; wheel over a cube to turn it; double-click a cube to remove it.">
+    <div id="view" title="Drag to turn the view, right-drag to pan, wheel to zoom. Drag a cube to move it; Shift + wheel over a cube turns it; double-click a cube to remove it.">
       <details id="jointbox" class="overlay"><summary><b>Move the joints by hand</b> <span class="hint">(teach mode)</span></summary>
         <div class="row">Step <select id="jointstep" title="How far one press of − or + moves a joint">
           <option value="0.001">0.001 rad (0.06°)</option><option value="0.005">0.005 rad (0.3°)</option>
@@ -196,7 +196,7 @@
           <span class="hint">Plug the station's USB camera into this computer to use it in the programs.</span></div>
         <div class="row"><span id="realstatus">Not connected.</span></div>
       </details>
-      <div class="row hint">Drag a cube to move it; let go over A, B or C to drop it in (up to 3 high). Scroll over a cube to turn it (Shift = 15°), or click it and use
+      <div class="row hint">Drag a cube to move it; let go over A, B or C to drop it in (up to 3 high). Shift + wheel over a cube turns it 15°; or click it and use
         <button id="turnl" title="Turn the clicked cube 15° anticlockwise">⟲ 15°</button><button id="turnr" title="Turn the clicked cube 15° clockwise">⟳ 15°</button>. Double-click removes it.</div>
     </div>
   </section>
@@ -239,12 +239,12 @@
       <h3>The station</h3>
       <ul>
         <li>Drag the view to turn it, right-drag to pan, wheel to zoom.</li>
-        <li>Drag a cube to move it, use the wheel over a cube to turn it (Shift = 15° steps), double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in.</li>
-        <li><b>Move the joints by hand</b> opens six joint sliders and gripper buttons. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
+        <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in.</li>
+        <li><b>Move the joints by hand</b> (top left of the 3D view) opens six joint sliders with − and + buttons (the Step list sets how far one press moves), and gripper buttons. It opens by itself when a program turns learning mode on. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
         <li>Click × on the camera picture to hide it, and <b>Show camera</b> to bring it back.</li>
         <li>In the camera windows the arrow keys work as in the lab (guided picks in step 4: LEFT/RIGHT turn the gripper, UP/DOWN change the height).</li>
         <li>As on the real robot, a move that presses the gripper on a cube or into the platform stops with a "collision" error.</li>
-        <li><b>Learning mode</b> (step 1.1): drag on the platform to move the gripper; click the 3D view, then use the arrow keys (Shift = 5 mm), PgUp and PgDn for height, and [ ] to turn.</li>
+        <li><b>Learning mode</b> (step 1.1): move the robot with <b>Move the joints by hand</b>, then press <b>Read robot position</b>. The mouse only moves the 3D view.</li>
         <li>The camera behaves like the lab's: automatic exposure and colour change when a hand or the arm is in view, and the focus hunts until step 1.3 locks it.</li>
         <li>Use <b>Desk lamp</b> for the lighting test in step 3 (collect it with <code>--dataset dataset_lighting2</code>).</li>
       </ul>

@@ -359,7 +359,10 @@ S.JOINT_LIMITS.forEach(([lo, hi], i) => {
   };
   $('jointsliders').append(lab, btn('−', -1), r, btn('+', 1), v); sliders.push([r, v]);
 });
+let wasLearning = false;
 setInterval(() => {
+  if (S.robot.learning && !wasLearning) $('jointbox').open = true;     // learning mode: the sliders are how to move the robot
+  wasLearning = S.robot.learning;
   const lock = !S.canJog(); $('jointbox').classList.toggle('locked', lock);
   for (const b of document.querySelectorAll('#jointsliders .jbtn')) b.disabled = lock;
   S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
