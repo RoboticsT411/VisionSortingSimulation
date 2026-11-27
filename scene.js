@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261127-165426';
+import * as ARM from './arm.js?v=20261127-172239';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -506,8 +506,20 @@ export function shadowJoints(j, gripperOpen) {
   if (gripperOpen !== undefined && gripperOpen !== null) robot.open = gripperOpen ? OPEN : 0;
   updateArm();
 }
+// Control mode (real.js): the programs' robot commands go to a real Niryo One instead of the simulated one.
+let realControl = null;
+export function setRealControl(fn) {
+  realControl = fn; robot.realControl = !!fn;
+  changed(fn ? 'CONTROL: the programs now move the REAL robot. Keep at least 30 cm away.' : 'Control of the real robot stopped.');
+}
 export async function robotCommand(cmd, args) {
   const ok = { ok: true, data: null };
+  if (realControl) {
+    const r = await realControl(cmd, args || []);
+    if (r.ok && (cmd === 'open_gripper' || cmd === 'close_gripper')) { robot.open = cmd === 'open_gripper' ? OPEN : 0; updateArm(); }
+    if (r.ok && cmd === 'set_learning_mode') robot.learning = !!args[0];
+    return r;
+  }
   if (robot.shadow && cmd === 'connect')
     return { ok: false, data: 'the page is in SHADOW mode (the 3D arm shows a real robot). Press Stop shadow under "Real robot and camera" to use the simulated robot.' };
   if (cmd === 'connect') {

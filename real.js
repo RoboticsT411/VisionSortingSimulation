@@ -7,7 +7,7 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261127-165426';
+import * as S from './scene.js?v=20261127-172239';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -58,14 +58,20 @@ export function startShadow() {
   };
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.op === 'service_response' && m.values) {
+      if (m.service === '/rosapi/services' && m.values.services) lastList.services = m.values.services;
+      if (m.service === '/rosapi/topics' && m.values.topics) lastList.topics = m.values.topics;
+    }
+    onRosMessage(m);
     if (m.op !== 'publish') return;
     if (m.topic === '/joint_states') {
       const names = m.msg.name || [], pos = m.msg.position || [];
       const j = ARM_JOINTS.map((n, i) => { const k = names.indexOf(n); return k >= 0 ? pos[k] : pos[i]; });
       if (j.some(v => typeof v !== 'number' || !isFinite(v))) return;
-      S.shadowJoints(j);
+      S.shadowJoints(j); lastJoints = j;
       lastMsg = performance.now();
-      say(`SHADOW of ${ip}: ` + (describe() || 'following the real arm') + `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed ? 'bad' : 'ok');
+      say((control ? `CONTROL of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
+          `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || control ? 'bad' : 'ok');
     } else if (m.topic === '/niryo_one/hardware_status') {
       hw = m.msg || {};
     } else if (m.topic === '/niryo_one/learning_mode') {
@@ -80,6 +86,7 @@ export function startShadow() {
 }
 
 export function stopShadow(quiet) {
+  stopControl(true); if ($('realctl')) $('realctl').checked = false;
   if (watchdog) { clearInterval(watchdog); watchdog = null; }
   const w = ws; ws = null;
   if (w) { try { w.onclose = null; w.close(); } catch (e) {} }
@@ -88,6 +95,124 @@ export function stopShadow(quiet) {
   $('shadowbtn').textContent = 'Start shadow';
   if (!quiet) say('Shadow stopped. The 3D arm is the simulated robot again.');
 }
+
+// ---------------------------------------------------------------- control (real robot moves)
+// Opt-in, only while the shadow is connected. The programs' robot commands (the same ones the lab PC sends to
+// port 40001) are sent to the robot's ROS system through rosbridge: moves and gripper as goals of the robot's
+// move action, learning mode, calibration, tool and speed as service calls, the pose from its state topic.
+// Names as in niryo_one_ros; they are checked against the robot's own list before control starts.
+const ACTION = '/niryo_one/commander/robot_action';
+const SRV = { learning: '/niryo_one/activate_learning_mode', calibrate: '/niryo_one/calibrate_motors',
+  tool: '/niryo_one/change_tool', speed: '/niryo_one/commander/set_max_velocity_scaling_factor' };
+const CMD = { JOINTS: 1, POSE: 2, SHIFT: 5, TOOL: 6 };          // RobotMoveCommand.cmd_type
+const TOOLCMD = { OPEN: 1, CLOSE: 2 };                         // ToolCommand.cmd_type
+let control = false, reqId = 0, pending = {}, goals = {}, robotState = null, lastJoints = null, currentGoal = null;
+
+function rb(msg) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
+function callService(service, args, timeout = 10000) {
+  return new Promise(res => {
+    const id = 'srv' + (++reqId);
+    const t = setTimeout(() => { delete pending[id]; res({ ok: false, data: `no answer from ${service}` }); }, timeout);
+    pending[id] = v => { clearTimeout(t); res(v); };
+    rb({ op: 'call_service', id, service, args });
+  });
+}
+function sendGoal(cmd, timeout = 60000) {
+  return new Promise(res => {
+    const id = 'browser_' + Date.now() + '_' + (++reqId);
+    const t = setTimeout(() => { delete goals[id]; currentGoal = null; res({ ok: false, data: 'the robot did not finish the move in time' }); }, timeout);
+    goals[id] = v => { clearTimeout(t); currentGoal = null; res(v); };
+    currentGoal = id;
+    rb({ op: 'publish', topic: ACTION + '/goal', msg: { goal_id: { id, stamp: { secs: 0, nsecs: 0 } }, goal: { cmd } } });
+  });
+}
+let stoppedAt = 0;
+export function stopRealMotion() {
+  if (!control) return;
+  stoppedAt = performance.now();         // moves asked for in the next 2 s (while the program stops) are refused
+  rb({ op: 'publish', topic: ACTION + '/cancel', msg: { id: '', stamp: { secs: 0, nsecs: 0 } } });   // empty id = cancel every goal
+  say('STOP sent: the real robot cancels its move.', 'bad');
+}
+function onRosMessage(m) {
+  if (m.op === 'service_response' && pending[m.id]) {
+    const f = pending[m.id]; delete pending[m.id];
+    const v = m.values || {}, bad = m.result === false || (typeof v.status === 'number' && (v.status < 0 || v.status >= 400));
+    const good = !bad;
+    f(good ? { ok: true, data: v.message || null } : { ok: false, data: v.message || 'refused by the robot' });
+  } else if (m.op === 'publish' && m.topic === ACTION + '/result') {
+    const id = m.msg.status && m.msg.status.goal_id && m.msg.status.goal_id.id, f = goals[id];
+    if (!f) return; delete goals[id];
+    const st = m.msg.status.status, r = m.msg.result || {};
+    if (st === 3) f({ ok: true, data: null });
+    else f({ ok: false, data: r.message || m.msg.status.text || (st === 2 || st === 8 ? 'move cancelled' : 'move refused by the robot') });
+  } else if (m.op === 'publish' && m.topic === '/niryo_one/robot_state') {
+    robotState = m.msg;
+  }
+}
+
+async function realCommand(cmd, a) {
+  if (performance.now() - stoppedAt < 2000 && /move|gripper|shift|calibrate/.test(cmd)) return { ok: false, data: 'stopped' };
+  switch (cmd) {
+    case 'connect': return { ok: true, data: null };                 // already connected (the shadow)
+    case 'quit': return { ok: true, data: null };
+    case 'calibrate': {
+      if (!hw.calibration_needed) return { ok: true, data: null };     // as the real server: only when needed
+      const r = await callService(SRV.calibrate, { value: Math.round(a[0]) || 1 });
+      if (!r.ok) return r;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 120000) {
+        await new Promise(z => setTimeout(z, 500));
+        if (!hw.calibration_in_progress && !hw.calibration_needed && performance.now() - t0 > 3000) return { ok: true, data: null };
+      }
+      return { ok: false, data: 'calibration did not finish' };
+    }
+    case 'change_tool': return callService(SRV.tool, { value: Math.round(a[0]) });
+    case 'set_arm_max_velocity': return callService(SRV.speed, { value: Math.round(a[0]) });
+    case 'set_learning_mode': return callService(SRV.learning, { value: a[0] ? 1 : 0 });
+    case 'get_learning_mode': return { ok: true, data: !!learning };
+    case 'open_gripper': case 'close_gripper':
+      return sendGoal({ cmd_type: CMD.TOOL, tool_cmd: { tool_id: Math.round(a[0]), cmd_type: cmd === 'open_gripper' ? TOOLCMD.OPEN : TOOLCMD.CLOSE,
+        gripper_open_speed: Math.round(a[1] || 500), gripper_close_speed: Math.round(a[1] || 500) } });
+    case 'move_joints': return sendGoal({ cmd_type: CMD.JOINTS, joints: a.slice(0, 6).map(Number) });
+    case 'move_pose': return sendGoal({ cmd_type: CMD.POSE, position: { x: a[0], y: a[1], z: a[2] }, rpy: { roll: a[3], pitch: a[4], yaw: a[5] } });
+    case 'shift_pose': return sendGoal({ cmd_type: CMD.SHIFT, shift: { axis_number: Math.round(a[0]), value: a[1] } });
+    case 'get_joints': return lastJoints ? { ok: true, data: lastJoints.slice() } : { ok: false, data: 'no joint positions from the robot' };
+    case 'get_pose': {
+      const s = robotState;
+      if (!s) return { ok: false, data: 'no pose from the robot' };
+      return { ok: true, data: [s.position.x, s.position.y, s.position.z, s.rpy.roll, s.rpy.pitch, s.rpy.yaw] };
+    }
+  }
+  return { ok: false, data: 'command not available on the real robot from the browser: ' + cmd };
+}
+
+async function startControl() {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !S.robot.shadow) { say('Start the shadow first (Robot IP, Start shadow).', 'bad'); return false; }
+  if (hw.calibration_needed) { say('The robot is NOT calibrated: calibrate it first (technician, PyCharm or Niryo Studio).', 'bad'); return false; }
+  // the robot's own list of services and topics: everything control needs must be there
+  lastList = { services: [], topics: [] };
+  await callService('/rosapi/services', {}, 4000); await callService('/rosapi/topics', {}, 4000);
+  const listed = lastList.services.length > 0;
+  const missing = !listed ? [] : Object.values(SRV).filter(n => !lastList.services.includes(n))
+    .concat([ACTION + '/goal', ACTION + '/result'].filter(n => !lastList.topics.includes(n)));
+  if (missing.length) { say('Control is not possible: the robot does not have ' + missing.join(', ') + '. Send this message to the technician.', 'bad'); return false; }
+  if (!confirm(`Control the REAL robot at ${$('realip').value.trim()}?\n\nThe programs you run on this page will move it.\n` +
+    (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) return false;
+  rb({ op: 'advertise', topic: ACTION + '/goal', type: 'niryo_one_msgs/RobotMoveActionGoal' });
+  rb({ op: 'advertise', topic: ACTION + '/cancel', type: 'actionlib_msgs/GoalID' });
+  subscribe(ACTION + '/result', 'niryo_one_msgs/RobotMoveActionResult', 0);
+  subscribe('/niryo_one/robot_state', 'niryo_one_msgs/RobotState', 100);
+  control = true; S.setRealControl(realCommand); document.getElementById('view').classList.add('realctl');
+  say(`CONTROL of ${$('realip').value.trim()}: the programs on this page move the real robot. Keep at least 30 cm away. Stop = cancel the move.`, 'bad');
+  return true;
+}
+function stopControl(quiet) {
+  if (!control) return;
+  stopRealMotion(); control = false; S.setRealControl(null); document.getElementById('view').classList.remove('realctl');
+  for (const f of Object.values(goals)) f({ ok: false, data: 'control stopped' }); goals = {};
+  if (!quiet) say('Control stopped: the programs use the simulated robot again (the shadow still shows the real arm).');
+}
+let lastList = { services: [], topics: [] };
 
 // ---------------------------------------------------------------- USB camera
 let stream = null, video = null, canvas = null, ctx = null;
@@ -182,6 +307,10 @@ export function cameraGet(prop) {
 // ---------------------------------------------------------------- page controls
 export function initReal() {
   $('shadowbtn').onclick = () => (S.robot.shadow || ws) ? stopShadow() : startShadow();
+  $('realctl').onchange = async () => {
+    if ($('realctl').checked) { if (!(await startControl())) $('realctl').checked = false; }
+    else stopControl();
+  };
   $('camsel').onchange = () => useCamera($('camsel').value);
   $('camsel').onfocus = () => listCameras();
   $('camfind').onclick = async () => {

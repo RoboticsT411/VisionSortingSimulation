@@ -38,6 +38,7 @@
   #left { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
   #view { flex: 1; min-height: 240px; position: relative; outline: none; }
   #view canvas { display: block; }
+  #view.realctl { outline: 4px solid #d92d20; outline-offset: -4px; }   /* control mode: the programs move the real robot */
   #centreview { position: absolute; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; padding: 3px 8px; opacity: .9; }
   #event { position: absolute; left: 10px; bottom: 10px; background: rgba(20,30,45,.82); color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 13px; pointer-events: none; max-width: 70%; }
   #event:empty { display: none; }
@@ -192,6 +193,8 @@
         <div class="row">Robot IP <input id="realip" placeholder="192.168.1.102" title="The IP address on the label of your platform">
           <button id="shadowbtn" title="Show the real robot's arm in the 3D view. Nothing is sent to the robot.">Start shadow</button>
           <span class="hint">Shadow: the 3D arm follows the real arm. The page only reads the robot; it never moves it.</span></div>
+        <div class="row"><label title="Off: programs on this page use the simulated robot. On: they move the real robot (asks first)."><input type="checkbox" id="realctl"> <b>Control the real robot</b></label>
+          <span class="hint">Programs on this page then move the REAL robot (needs the shadow on and a calibrated robot). Stop cancels the move.</span></div>
         <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
           <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
           <span class="hint">Plug the station's USB camera into this computer to use it in the programs.</span></div>
@@ -254,6 +257,7 @@
       <ul>
         <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, type your robot's IP address and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot; it never moves it. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
         <li>If the robot is not calibrated, the 3D arm does not match the real one: the page says so.</li>
+        <li><b>Control the real robot</b> (with the shadow on): after a confirmation, the programs you run on this page move the real robot instead of the simulated one, and the 3D arm shows the real arm. Keep at least 30 cm away; close any other program connected to the robot; <b>Stop</b> cancels the robot's move; the power switch is the emergency stop. Untick it, or stop the shadow, to go back to the simulated robot.</li>
         <li><b>Camera</b>: plug the station's USB camera into this computer, press <b>Find USB cameras</b> (allow the camera), and choose it. The programs and the preview then use the real camera.</li>
       </ul>
       <h3>Differences from the lab</h3>
@@ -268,6 +272,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261127-165426"></script>
+<script type="module" src="app.js?v=20261127-172239"></script>
 </body>
 </html>
