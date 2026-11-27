@@ -469,8 +469,22 @@ function drop(c) {
   placeCube(c); changed(`The ${c.colour} cube was put down on the platform.`);
 }
 
+// Shadow mode (real.js): the 3D arm shows a real Niryo One's joints; programs cannot use the simulated robot.
+export function setShadow(on) {
+  robot.shadow = on;
+  if (on) { robot.anim = null; robot.learning = false; if (robot.held) robot.held = null; }
+  changed(on ? 'SHADOW: the 3D arm follows the real robot.' : 'Shadow stopped: the simulated robot is back.');
+}
+export function shadowJoints(j, gripperOpen) {
+  if (!robot.shadow) return;
+  robot.joints = j.slice(0, 6);
+  if (gripperOpen !== undefined && gripperOpen !== null) robot.open = gripperOpen ? OPEN : 0;
+  updateArm();
+}
 export async function robotCommand(cmd, args) {
   const ok = { ok: true, data: null };
+  if (robot.shadow && cmd === 'connect')
+    return { ok: false, data: 'the page is in SHADOW mode (the 3D arm shows a real robot). Press Stop shadow under "Real robot and camera" to use the simulated robot.' };
   if (cmd === 'connect') {
     if (robot.connected) return { ok: false, data: 'the robot is already connected to another program' };
     if (performance.now() < robot.heldUntil) return { ok: false, data: 'the robot still holds the connection of a program that was stopped without closing it' };
@@ -510,7 +524,7 @@ export function programEnded() {
 // Joint sliders (teach by hand): like moving the arm in learning mode, one joint at a time.
 // Allowed when learning mode is on or no program is connected, and never while the arm is moving.
 export const JOINT_LIMITS = ARM.CHAIN.map(c => c[3]);
-export function canJog() { return !robot.anim && (robot.learning || !robot.connected); }
+export function canJog() { return !robot.shadow && !robot.anim && (robot.learning || !robot.connected); }
 export function setJoint(i, v) {
   if (!canJog()) return false;
   const [lo, hi] = JOINT_LIMITS[i]; robot.joints = robot.joints.slice(); robot.joints[i] = Math.max(lo, Math.min(hi, v)); updateArm(); return true;
@@ -576,7 +590,11 @@ function setupPointer(el) {
 }
 
 // ---------------------------------------------------------------- station camera
+// A real USB camera (real.js) can replace the station camera: frames then come from it.
+let externalCamera = null;
+export function setExternalCamera(fn) { externalCamera = fn; }
 export function renderCameraFrame(w, h) {
+  if (externalCamera) { const buf = externalCamera(w, h); if (buf) return buf; }
   if (target.width !== w || target.height !== h) target.setSize(w, h);
   renderer.setRenderTarget(target); renderer.render(scene, stationCam); renderer.setRenderTarget(null);
   const buf = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(target, 0, 0, w, h, buf);

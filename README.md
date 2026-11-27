@@ -1,6 +1,6 @@
-# Project 1 – Vision sorting simulator (online)
+# AI Vision Colour Sorting with the Niryo One – online simulator
 
-The EEE-7-ROB Project 1 station in a web browser: Niryo One, platform with ArUco markers,
+The EEE-7-ROB AI vision colour sorting station in a web browser: Niryo One, platform with ArUco markers,
 squares A, B, C, foam cubes and the station camera. The project's Python programs run
 unchanged in the browser (Pyodide), with their OpenCV and Tk windows, keys, mouse clicks,
 robot commands and `input()`.
@@ -62,6 +62,7 @@ loaded from it on 127.0.0.1; add `?cdn` to use jsDelivr instead.
 | `scene.js` | 3D station, gripper, grasping and stacking, station camera |
 | `arm.js` | Niryo One: Niryo's joint chain, inverse kinematics, link and Gripper 1 meshes |
 | `ui.js` | OpenCV windows, Tk windows, message boxes |
+| `real.js` | Real robot and camera (in the lab): shadow of a real Niryo One through its rosbridge (port 9090, read only), USB camera for the programs |
 | `worker.js` | Runs Python; blocking calls through shared memory; copies and updates the student's files |
 | `build_site.py` | Builds `project/student.json` from the VisionSortingMaster folder |
 | `py/` | Python stand-ins: camera and windows (`browser_cv2.py`), robot client (`niryo_one_tcp_client.py`), Tk (`tkinter/`), voice (`voice_commands.py`), start-up (`browser_boot.py`) |

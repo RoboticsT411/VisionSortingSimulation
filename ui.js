@@ -12,12 +12,30 @@ function panel(title, onClose) {
   const x = document.createElement('button'); x.textContent = '×'; x.title = 'Close'; x.onclick = onClose; bar.appendChild(x);
   const body = document.createElement('div'); body.className = 'pbody';
   p.appendChild(bar); p.appendChild(body);
-  const off = (cascade++ % 6) * 28; p.style.left = (20 + off) + 'px'; p.style.top = (20 + off) + 'px';
+  const off = (cascade++ % 6) * 28, left = (window.__winLeft ? window.__winLeft() : 20); p.style.left = (left + off) + 'px'; p.style.top = (20 + off) + 'px';
   layer.appendChild(p);
+  // Keep a new window on the screen: if it would go past the right edge, move it left (it may then
+  // overlap the joint panel; it can be dragged by its title bar). Checked again once its content has loaded.
+  let moved = false;
+  const fit = () => { if (moved) return; const r = p.getBoundingClientRect(), over = r.right - (innerWidth - 8), down = r.bottom - (innerHeight - 8);
+    if (over > 0) p.style.left = Math.max(0, p.offsetLeft - over) + 'px';
+    if (down > 0) p.style.top = Math.max(0, p.offsetTop - down) + 'px'; };
+  requestAnimationFrame(fit); setTimeout(fit, 600); setTimeout(fit, 2000);
   let drag = null;
-  bar.addEventListener('pointerdown', e => { if (e.target === x) return; drag = [e.clientX - p.offsetLeft, e.clientY - p.offsetTop]; bar.setPointerCapture(e.pointerId); });
+  bar.addEventListener('pointerdown', e => { if (e.target === x) return; moved = true; drag = [e.clientX - p.offsetLeft, e.clientY - p.offsetTop]; bar.setPointerCapture(e.pointerId); });
   bar.addEventListener('pointermove', e => { if (drag) { p.style.left = Math.max(0, e.clientX - drag[0]) + 'px'; p.style.top = Math.max(0, e.clientY - drag[1]) + 'px'; } });
   bar.addEventListener('pointerup', () => drag = null);
+  // Resize from the bottom-right corner: a camera picture scales with the window (clicks still land
+  // on the right pixel); a window with buttons and tables gets scroll bars.
+  const grip = document.createElement('div'); grip.className = 'pgrip'; grip.title = 'Drag to resize'; p.appendChild(grip);
+  let rs = null;
+  grip.addEventListener('pointerdown', e => { e.stopPropagation(); moved = true; const r = p.getBoundingClientRect();
+    rs = [e.clientX, e.clientY, r.width, r.height]; grip.setPointerCapture(e.pointerId); front(p); });
+  grip.addEventListener('pointermove', e => { if (!rs) return;
+    p.classList.add('sized');
+    p.style.width = Math.max(220, rs[2] + e.clientX - rs[0]) + 'px';
+    if (!p.classList.contains('cvwin')) p.style.height = Math.max(120, rs[3] + e.clientY - rs[1]) + 'px'; });
+  grip.addEventListener('pointerup', () => rs = null);
   p.addEventListener('pointerdown', () => front(p));
   front(p);
   return { p, body, setTitle: s => t.textContent = s };

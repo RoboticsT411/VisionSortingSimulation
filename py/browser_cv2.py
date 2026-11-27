@@ -127,11 +127,25 @@ class BrowserCapture:
     def isOpened(self):
         return self.opened
 
+    @staticmethod
+    def _real():
+        """True while a USB camera is chosen on the page (Real robot and camera)."""
+        try:
+            return bool(bb.request_json("camera", {"cmd": "source"}).get("real"))
+        except Exception:
+            return False
+
     def set(self, prop, value):
         self.props[prop] = float(value)
+        if prop not in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT) and self._real():
+            bb.request_json("camera", {"cmd": "set", "prop": int(prop), "value": float(value)})
         return True
 
     def get(self, prop):
+        if prop in (cv2.CAP_PROP_WB_TEMPERATURE, cv2.CAP_PROP_FOCUS) and self._real():
+            v = bb.request_json("camera", {"cmd": "get", "prop": int(prop)}).get("value")
+            if v is not None:
+                return float(v)
         if prop == cv2.CAP_PROP_WB_TEMPERATURE and self.props[cv2.CAP_PROP_AUTO_WB] >= 0.5:
             t = (self.wb[0] - self.wb[2]) / 0.24
             return float(min(10000, max(2000, int(4600 + 1500 * t) // 100 * 100)))
@@ -153,6 +167,8 @@ class BrowserCapture:
             return False, None
         img = np.frombuffer(raw, np.uint8).reshape(h, w, 4)
         frame = cv2.flip(cv2.cvtColor(img, cv2.COLOR_RGBA2BGR), 0)
+        if self._real():        # a real USB camera: its own exposure, colour, focus and noise
+            return True, frame
         small = cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA).reshape(-1, 3).astype(np.float32)
         self._exposure(small)
         self._white_balance(small)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vision Sorting Simulator</title>
+<title>AI Vision Colour Sorting simulator</title>
 <script src="coi-serviceworker.js"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }</script>
 <script src="lib/fflate.min.js"></script>
@@ -22,7 +22,7 @@
 <style>
   :root { --bg: #f3f4f6; --panel: #ffffff; --ink: #1f2328; --quiet: #5f6670; --line: #d4d8de; --accent: #1f5fae; --err: #b3261e; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px system-ui, Segoe UI, Arial, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 14px system-ui, Segoe UI, Arial, sans-serif; }
   header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #1d2b3f; color: #fff; flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
   header select, header input, header button { font: inherit; padding: 4px 8px; border-radius: 4px; border: 1px solid #50607a; }
@@ -32,7 +32,9 @@
   header .ghost { background: transparent; border-color: #50607a; }
   #status { color: #c7d2e2; margin-left: auto; }
   #runlabel { color: #ffd479; }
-  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); height: calc(100% - 46px); }
+  body { display: flex; flex-direction: column; }
+  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
+  #left, #right { min-height: 0; overflow: hidden; }
   #left { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
   #view { flex: 1; min-height: 240px; position: relative; outline: none; }
   #view canvas { display: block; }
@@ -49,6 +51,28 @@
   #jointsliders input { width: 100%; padding: 0; }
   #jointsliders .val { font-family: Consolas, monospace; text-align: right; }
   #jointbox.locked #jointsliders { opacity: .45; }
+  /* joint sliders: a see-through panel over the top-left corner of the 3D view */
+  #jointbox.overlay { position: absolute; left: 10px; top: 10px; z-index: 5; background: rgba(255,255,255,.80); backdrop-filter: blur(3px);
+    border: 1px solid #0002; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.25); padding: 4px 10px; font-size: 13px;
+    width: 228px; box-sizing: border-box; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; }
+  #jointbox.overlay summary { cursor: pointer; padding: 2px 0; user-select: none; }
+  #jointbox.overlay #jointsliders { grid-template-columns: 18px 18px minmax(60px, 1fr) 18px 38px; gap: 2px 3px; width: 100%; font-size: 12px; }
+  #jointbox.overlay #jointsliders input[type=range] { height: 12px; margin: 0; }
+  #jointbox.overlay .jbtn { width: 18px; height: 18px; padding: 0; font-size: 13px; line-height: 1; }
+  #jointbox.overlay select { font-size: 12px; padding: 1px 3px; }
+  #jointbox.overlay .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  #jointbox.overlay button { font: inherit; font-size: 12px; padding: 1px 6px; }
+  #jointbox.overlay .hint { color: #444; font-size: 11.5px; }
+  /* the controls under the 3D view scroll when they do not fit, so nothing is pushed off the page */
+  #controls { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  /* terminal under the editor (Files and editor tab) */
+  #dockbar { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: #1a2533; color: #c7d2e2; font-size: 12px; cursor: ns-resize; user-select: none; }
+  #dockbar button { font: inherit; font-size: 11.5px; padding: 1px 8px; cursor: pointer; }
+  #dockbar .grip { flex: 1; text-align: center; color: #7f8ea3; letter-spacing: 2px; }
+  #termdock { display: flex; flex-direction: column; min-height: 0; height: 220px; }
+  #termdock.hidden { display: none; }
+  #realstatus { font-size: 12px; color: #444; } #realstatus.ok { color: #116329; } #realstatus.bad { color: #b42318; font-weight: 600; }
+  #realip { width: 110px; font: inherit; padding: 2px 4px; }
   #previewbox span { position: absolute; left: 4px; top: 2px; color: #fff; font-size: 11px; text-shadow: 0 0 3px #000; }
   #controls { padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
   #controls .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -91,6 +115,11 @@
   .pbar button { border: 0; background: none; font-size: 18px; cursor: pointer; line-height: 1; padding: 0 6px; }
   .pbar button:hover { background: #c42b1c; color: #fff; }
   .cvwin canvas { display: block; width: auto; height: auto; max-width: min(1000px, calc(100vw - 40px)); max-height: calc(100vh - 120px); cursor: crosshair; }
+  .pgrip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 2;
+    background: linear-gradient(135deg, transparent 50%, #7a8594 50%, #7a8594 60%, transparent 60%, transparent 70%, #7a8594 70%, #7a8594 80%, transparent 80%); }
+  .pwin.sized { display: flex; flex-direction: column; }
+  .pwin.sized.cvwin canvas { width: 100%; height: auto; max-width: none; max-height: none; }
+  .pwin.sized:not(.cvwin) .pbody { flex: 1; max-height: none; overflow: auto; }
   .cvhint { font-size: 11px; color: var(--quiet); padding: 2px 6px; }
   .tkwin .pbody { padding: 4px; font: 13px Arial, sans-serif; color: #000; max-height: calc(100vh - 80px); overflow: auto; }
   .tkwin fieldset { border: 1px solid #b9b9b9; margin: 0; padding: 4px 6px; }
@@ -115,7 +144,7 @@
 </head>
 <body>
 <header>
-  <h1>Project 1 · Vision sorting simulator</h1>
+  <h1>AI Vision Colour Sorting with the Niryo One · simulator</h1>
   <select id="program" title="Program to run"></select>
   <input id="args" placeholder="options, e.g. --measure-offset" size="16" title="Command-line options">
   <button id="run" disabled>Run</button>
@@ -127,6 +156,15 @@
 <main>
   <section id="left">
     <div id="view" title="Drag to turn the view, right-drag to pan, wheel to zoom. Drag a cube to move it; wheel over a cube to turn it; double-click a cube to remove it.">
+      <details id="jointbox" class="overlay"><summary><b>Move the joints by hand</b> <span class="hint">(teach mode)</span></summary>
+        <div class="row">Step <select id="jointstep" title="How far one press of − or + moves a joint">
+          <option value="0.001">0.001 rad (0.06°)</option><option value="0.005">0.005 rad (0.3°)</option>
+          <option value="0.01" selected>0.01 rad (0.6°)</option><option value="0.05">0.05 rad (2.9°)</option>
+          <option value="0.1">0.1 rad (5.7°)</option></select></div>
+        <div id="jointsliders"></div>
+        <div class="row"><button id="gopen">Open gripper</button><button id="gclose">Close gripper</button><button id="gsleep" title="Joints 0, 0.55, -1.2, 0, 0, 0">Sleep position</button>
+        <span class="hint" id="jointnote">Works in learning mode (as in Lab 3 teach mode) or when no program is connected.</span></div>
+      </details>
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
       <div id="event"></div>
@@ -147,10 +185,14 @@
         Robot speed <select id="speed"><option value="1">Real</option><option value="3">3×</option><option value="10">10×</option></select>
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
-      <details id="jointbox"><summary><b>Move the joints by hand</b> (teach mode)</summary>
-        <div id="jointsliders"></div>
-        <div class="row"><button id="gopen">Open gripper</button><button id="gclose">Close gripper</button><button id="gsleep" title="Joints 0, 0.55, -1.2, 0, 0, 0">Sleep position</button>
-        <span class="hint" id="jointnote">Works in learning mode (as in Lab 3 teach mode) or when no program is connected.</span></div>
+      <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
+        <div class="row">Robot IP <input id="realip" placeholder="192.168.1.102" title="The IP address on the label of your platform">
+          <button id="shadowbtn" title="Show the real robot's arm in the 3D view. Nothing is sent to the robot.">Start shadow</button>
+          <span class="hint">Shadow: the 3D arm follows the real arm. The page only reads the robot; it never moves it.</span></div>
+        <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
+          <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
+          <span class="hint">Plug the station's USB camera into this computer to use it in the programs.</span></div>
+        <div class="row"><span id="realstatus">Not connected.</span></div>
       </details>
       <div class="row hint">Drag a cube to move it; let go over A, B or C to drop it in (up to 3 high). Scroll over a cube to turn it (Shift = 15°), or click it and use
         <button id="turnl" title="Turn the clicked cube 15° anticlockwise">⟲ 15°</button><button id="turnr" title="Turn the clicked cube 15° clockwise">⟳ 15°</button>. Double-click removes it.</div>
@@ -171,6 +213,8 @@
           <img id="imgview" alt="">
         </div>
       </div>
+      <div id="dockbar" title="Drag to resize the terminal"><b>Terminal</b><span class="grip">• • •</span><button id="dockhide">Hide terminal</button></div>
+      <div id="termdock"></div>
       <div id="edithead" style="border-top:1px solid var(--line)">
         <button id="download">Download project (.zip)</button>
         <label>Upload .zip <input type="file" id="upload" accept=".zip"></label>
@@ -179,15 +223,16 @@
     </div>
     <div id="pane-help" class="pane">
       <h3>What this is</h3>
-      <p>The lab station for Project 1 in your browser: a Niryo One, the platform with its four markers, squares A, B and C, foam cubes and the camera. The project's Python programs run here unchanged, in the browser, with the same windows, keys and robot commands as in the lab.</p>
+      <p>The lab station for the AI vision colour sorting project in your browser: a Niryo One, the platform with its four markers, squares A, B and C, foam cubes and the camera. The project's Python programs run here unchanged, in the browser, with the same windows, keys and robot commands as in the lab.</p>
       <h3>Running a program</h3>
       <ol>
         <li>Choose the program at the top (they are in step order), add options if needed (for example <code>--measure-offset</code> for step 4) and press <b>Run</b>.</li>
-        <li>Windows open on top of the page. Click a camera picture before pressing a key: as in the lab, it only receives keys when selected.</li>
+        <li>Windows open on top of the page. Click a camera picture before pressing a key: as in the lab, it only receives keys when selected. Drag a window by its title bar; drag its bottom-right corner to make it smaller or larger.</li>
         <li><b>Stop</b> works like Ctrl+C. <b>Restart Python</b> is for a program that does not stop.</li>
       </ol>
       <h3>Editing your code</h3>
-      <p>Open <b>Files and editor</b>, choose a file, edit it and press Ctrl+S. <b>+ File</b> and <b>+ Folder</b> create new ones in the selected folder (type a path such as <code>LAB-5/main.py</code> to make the folder too); <b>Rename</b> also moves, or drag a file or folder onto another folder (onto the empty space below the list for the top level); <b>Delete</b> removes the selected file or folder. A new <code>.py</code> file appears in the Run list. Your files, dataset, model and results are kept <b>in this browser only</b>: nobody else sees them, and what you add, move or delete does not change anyone else's copy. Another browser or PC starts with fresh files, and clearing the browser's site data deletes yours, so use <b>Download project</b> to keep a copy or move it to a lab PC, and <b>Upload .zip</b> to bring it back. Project 1 is in the <code>AI-VISION-SORTING</code> folder and the labs in <code>LAB-1</code> to <code>LAB-4</code>; files you delete or move stay that way, and <b>Put back the original program files</b> brings back every original file.</p>
+      <p>Opening a program in <b>Files and editor</b> selects it for <b>Run</b> (programs that run on their own: the steps, <code>main.py</code>, files with <code>if __name__ == "__main__":</code>). The terminal is shown under the editor: drag its bar to resize it, or hide it.</p>
+      <p>Open <b>Files and editor</b>, choose a file, edit it and press Ctrl+S. <b>+ File</b> and <b>+ Folder</b> create new ones in the selected folder (type a path such as <code>LAB-5/main.py</code> to make the folder too); <b>Rename</b> also moves, or drag a file or folder onto another folder (onto the empty space below the list for the top level); <b>Delete</b> removes the selected file or folder. A new <code>.py</code> file appears in the Run list. Your files, dataset, model and results are kept <b>in this browser only</b>: nobody else sees them, and what you add, move or delete does not change anyone else's copy. Another browser or PC starts with fresh files, and clearing the browser's site data deletes yours, so use <b>Download project</b> to keep a copy or move it to a lab PC, and <b>Upload .zip</b> to bring it back. The vision sorting project is in the <code>AI-VISION-SORTING</code> folder and the labs in <code>LAB-1</code> to <code>LAB-4</code>; files you delete or move stay that way, and <b>Put back the original program files</b> brings back every original file.</p>
       <h3>The station</h3>
       <ul>
         <li>Drag the view to turn it, right-drag to pan, wheel to zoom.</li>
@@ -199,6 +244,12 @@
         <li><b>Learning mode</b> (step 1.1): drag on the platform to move the gripper; click the 3D view, then use the arrow keys (Shift = 5 mm), PgUp and PgDn for height, and [ ] to turn.</li>
         <li>The camera behaves like the lab's: automatic exposure and colour change when a hand or the arm is in view, and the focus hunts until step 1.3 locks it.</li>
         <li>Use <b>Desk lamp</b> for the lighting test in step 3 (collect it with <code>--dataset dataset_lighting2</code>).</li>
+      </ul>
+      <h3>Real robot and camera (in the lab)</h3>
+      <ul>
+        <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, type your robot's IP address and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot; it never moves it. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
+        <li>If the robot is not calibrated, the 3D arm does not match the real one: the page says so.</li>
+        <li><b>Camera</b>: plug the station's USB camera into this computer, press <b>Find USB cameras</b> (allow the camera), and choose it. The programs and the preview then use the real camera.</li>
       </ul>
       <h3>Differences from the lab</h3>
       <ul>

@@ -1,4 +1,5 @@
 import * as S from './scene.js';
+import * as R from './real.js';
 import * as UI from './ui.js';
 
 const $ = id => document.getElementById(id);
@@ -39,7 +40,7 @@ $('terminput').addEventListener('keydown', e => {
 });
 function askInput(prompt) {
   if (prompt) out(prompt);
-  $('inputrow').classList.add('active'); $('terminput').focus(); showTab('terminal');
+  $('inputrow').classList.add('active'); $('terminput').focus(); if (!dockShown()) showTab('terminal');
   return new Promise(r => inputResolve = r);
 }
 
@@ -95,6 +96,11 @@ async function handleRequest(kind, p) {
   try {
     if (kind === 'frame') return reply(S.renderCameraFrame(p.w, p.h));
     if (kind === 'robot') return replyJSON(await S.robotCommand(p.cmd, p.args || []));
+    if (kind === 'camera') {
+      if (p.cmd === 'source') return replyJSON({ real: R.cameraIsReal() });
+      if (p.cmd === 'set') return replyJSON(await R.cameraSet(p.prop, p.value));
+      if (p.cmd === 'get') return replyJSON(R.cameraGet(p.prop));
+    }
     if (kind === 'dialog') return replyJSON(await UI.dialog(p));
     if (kind === 'input') return replyJSON({ text: await askInput(p.prompt) });
     if (kind === 'voice') return replyJSON(p.cmd === 'start' ? startVoice() : (stopVoice(), { ok: true }));
@@ -122,7 +128,7 @@ export function run(file, args) {
   if (!ready || running) return false;
   file = file || $('program').value; args = args ?? $('args').value.trim();
   if (editorDirty) saveFile();
-  out(`\n$ python ${file}${args ? ' ' + args : ''}\n`, 'meta'); showTab('terminal');
+  out(`\n$ python ${file}${args ? ' ' + args : ''}\n`, 'meta'); if (!dockShown()) showTab('terminal');
   worker.postMessage({ type: 'run', file, args: args ? args.match(/"[^"]*"|\S+/g).map(s => s.replace(/^"|"$/g, '')) : [] });
   return true;
 }
@@ -235,6 +241,13 @@ async function openFile(p) {
   editorFile = p; cm.setOption('mode', p.endsWith('.py') ? { name: 'python', version: 3 } : null);
   cm.setValue(r.text ?? '(binary file)'); cm.clearHistory(); editorDirty = false; $('editname').textContent = p; $('lintsum').textContent = '';
   showTab('files'); refreshFiles(); setTimeout(() => { cm.refresh(); cm.performLint(); }, 30);
+  // A program that runs on its own becomes the one Run starts (config.py, functions.py, ... do not).
+  const text = r.text || '';
+  if (p.endsWith('.py') && (PROGRAMS.includes(p) || /(^|\/)main\.py$/.test(p) || /if\s+__name__\s*==\s*['"]__main__['"]/.test(text))) {
+    const sel = $('program');
+    if (![...sel.options].some(o => o.value === p)) { const o = document.createElement('option'); o.value = o.textContent = p; sel.appendChild(o); }
+    sel.value = p;
+  }
 }
 // Code editor (CodeMirror 5): line numbers, Python colours, bracket matching, and live checks like
 // PyCharm's: red underline for syntax errors and unknown (misspelt) names, yellow for unused ones.
@@ -284,7 +297,33 @@ $('resetcode').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- tabs
-function showTab(name) { for (const t of ['terminal', 'files', 'help']) { $('tab-' + t).classList.toggle('on', t === name); $('pane-' + t).style.display = t === name ? 'flex' : 'none'; } if (name === 'files') setTimeout(() => cm.refresh(), 0); }
+function showTab(name) {
+  for (const t of ['terminal', 'files', 'help']) { $('tab-' + t).classList.toggle('on', t === name); $('pane-' + t).style.display = t === name ? 'flex' : 'none'; }
+  // One terminal: full height on the Terminal tab, or under the editor on the Files and editor tab.
+  const home = name === 'files' ? $('termdock') : $('pane-terminal');
+  if ($('term').parentElement !== home) { home.append($('term'), $('inputrow')); }
+  if (name === 'files') setTimeout(() => cm.refresh(), 0);
+  $('term').scrollTop = $('term').scrollHeight;
+}
+const dockShown = () => $('pane-files').style.display !== 'none' && !$('termdock').classList.contains('hidden');
+function setDock(hidden, height) {
+  $('termdock').classList.toggle('hidden', hidden);
+  $('dockhide').textContent = hidden ? 'Show terminal' : 'Hide terminal';
+  if (height) $('termdock').style.height = height + 'px';
+  try { localStorage.setItem('sim_termdock', JSON.stringify({ hidden, height: parseInt($('termdock').style.height) || 220 })); } catch (e) {}
+  setTimeout(() => cm.refresh(), 0);
+}
+try { const d = JSON.parse(localStorage.getItem('sim_termdock') || 'null'); if (d) setDock(!!d.hidden, d.height); } catch (e) {}
+$('dockhide').onclick = e => { e.stopPropagation(); setDock(!$('termdock').classList.contains('hidden')); };
+$('dockbar').addEventListener('pointerdown', e => {
+  if (e.target.tagName === 'BUTTON') return;
+  if ($('termdock').classList.contains('hidden')) { setDock(false); return; }
+  const y0 = e.clientY, h0 = $('termdock').getBoundingClientRect().height, max = $('pane-files').getBoundingClientRect().height - 140;
+  $('dockbar').setPointerCapture(e.pointerId);
+  const move = ev => { $('termdock').style.height = Math.max(60, Math.min(max, h0 + y0 - ev.clientY)) + 'px'; cm.refresh(); };
+  const up = () => { $('dockbar').removeEventListener('pointermove', move); $('dockbar').removeEventListener('pointerup', up); setDock(false); };
+  $('dockbar').addEventListener('pointermove', move); $('dockbar').addEventListener('pointerup', up);
+});
 for (const t of ['terminal', 'files', 'help']) $('tab-' + t).onclick = () => showTab(t);
 
 // ---------------------------------------------------------------- station controls
@@ -297,19 +336,40 @@ $('random').onclick = () => S.randomScene(Number($('ncubes').value), $('sorted')
 $('addother').onclick = () => S.addObjectRandom();
 $('clearzone').onclick = () => S.clearZone();
 $('turned').onchange = e => { S.options.turned = e.target.checked; };
-// joint sliders
+// joint sliders: − and + nudge a joint by the chosen step (hold to repeat); the slider moves it freely
 const sliders = [];
+const stepNow = () => Number($('jointstep').value);
 S.JOINT_LIMITS.forEach(([lo, hi], i) => {
-  const lab = document.createElement('span'); lab.textContent = 'Joint ' + (i + 1);
+  const lab = document.createElement('span'); lab.textContent = 'J' + (i + 1); lab.title = 'Joint ' + (i + 1);
   const r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = 0.001;
   const v = document.createElement('span'); v.className = 'val';
   r.oninput = () => S.setJoint(i, Number(r.value));
-  $('jointsliders').append(lab, r, v); sliders.push([r, v]);
+  const nudge = sign => { if (r.disabled) return; const q = Math.min(hi, Math.max(lo, S.robot.joints[i] + sign * stepNow())); S.setJoint(i, q); r.value = q; };
+  const btn = (txt, sign) => {
+    const b = document.createElement('button'); b.textContent = txt; b.className = 'jbtn'; b.title = (sign < 0 ? 'Minus' : 'Plus') + ' one step (hold to repeat)';
+    let t1 = null, t2 = null;
+    const end = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); nudge(sign); t1 = setTimeout(() => { t2 = setInterval(() => nudge(sign), 80); }, 400); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, end);
+    return b;
+  };
+  $('jointsliders').append(lab, btn('−', -1), r, btn('+', 1), v); sliders.push([r, v]);
 });
 setInterval(() => {
   const lock = !S.canJog(); $('jointbox').classList.toggle('locked', lock);
-  S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = `${q.toFixed(3)} rad`; });
+  for (const b of document.querySelectorAll('#jointsliders .jbtn')) b.disabled = lock;
+  S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
 }, 100);
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'dblclick', 'keydown', 'contextmenu'])
+  $('jointbox').addEventListener(ev, e => e.stopPropagation());     // keep the panel's mouse and keys away from the 3D view
+// The page itself never scrolls (focusing a field low in a window could otherwise push the header off the top).
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+for (const el of [document.body, document.documentElement, document.querySelector('main')])
+  el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } });
+const fitWindowsLayer = () => { $('windows').style.top = document.querySelector('header').offsetHeight + 'px'; };
+addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer).observe(document.querySelector('header'));
+// Program windows open to the right of the joint panel (open or closed), so it stays reachable.
+window.__winLeft = () => Math.round($('jointbox').getBoundingClientRect().right) + 6;
 $('gopen').onclick = () => S.handGripper(true);
 $('gclose').onclick = () => S.handGripper(false);
 $('gsleep').onclick = () => [0, 0.55, -1.2, 0, 0, 0].forEach((q, i) => S.setJoint(i, q));
@@ -349,6 +409,7 @@ if (!crossOriginIsolated) {
   out('This page needs to reload once to enable Python (cross-origin isolation)...\n', 'err');
 } else {
   S.initScene($('view'), $('preview'));
+  R.initReal();
   UI.initUI($('windows'), sendEvent);
   S.randomScene(6, ['red', 'yellow', 'green', 'blue', 'white', 'orange']);
   bootWorker(false);

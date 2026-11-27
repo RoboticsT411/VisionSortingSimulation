@@ -94,7 +94,16 @@ if os.path.isdir(c) and not os.path.exists(c + '_before_update'): os.rename(c, c
   post({ type: 'ready', fresh });
 }
 
-async function sync() { await new Promise(r => py.FS.syncfs(false, r)); }
+// Saves the files to the browser's storage, one save at a time (two at once make Emscripten print
+// "FS.syncfs operations in flight at once" in the terminal). A save asked for during a save runs after it.
+let syncing = null, again = false;
+async function sync() {
+  if (syncing) { again = true; return syncing; }
+  syncing = (async () => {
+    do { again = false; await new Promise(r => py.FS.syncfs(false, r)); } while (again);
+  })();
+  try { await syncing; } finally { syncing = null; }
+}
 
 onmessage = async (e) => {
   const m = e.data;
