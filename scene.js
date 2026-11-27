@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261127-183126';
+import * as ARM from './arm.js?v=20261127-190737';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -630,10 +630,17 @@ export async function goNear(sq) {
   return true;
 }
 export async function handGripper(open) { if (!canJog()) return false; await gripper(open); return true; }
+// Straight-line moves by hand (joint panel X / Y / Z / turn): the gripper keeps its orientation.
 export function jog(dx, dy, dz, dyaw) {
+  if (!canJog()) return false;
   const p = currentPose(), R = mul(rz(dyaw || 0), rpyToMat(p[3], p[4], p[5]));
-  const j = ik([p[0] + dx, p[1] + dy, p[2] + dz], R); if (j) { robot.joints = j; updateArm(); }
+  const j = ik([p[0] + dx, p[1] + dy, p[2] + dz], R);
+  if (!j) { changed('Not moved: the robot cannot reach there.'); return false; }
+  const why = blocked(j);
+  if (why && !blocked(robot.joints)) { changed(`Not moved: ${why}.`); return false; }
+  robot.joints = j; updateArm(); return true;
 }
+export function toolPose() { return currentPose(); }
 function moveGripperTo(x, y) {
   const p = currentPose(), R = rpyToMat(0, Math.PI / 2, matToRpy(rpyToMat(p[3], p[4], p[5]))[2] || 0);
   const k = fk(robot.joints), down = rpyToMat(p[3], p[4], p[5]);

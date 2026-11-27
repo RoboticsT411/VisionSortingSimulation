@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261127-183126';
-import * as R from './real.js?v=20261127-183126';
-import * as UI from './ui.js?v=20261127-183126';
+import * as S from './scene.js?v=20261127-190737';
+import * as R from './real.js?v=20261127-190737';
+import * as UI from './ui.js?v=20261127-190737';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-183126').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-183126`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261127-183126');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-190737').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-190737`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261127-190737');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -365,7 +365,8 @@ setInterval(() => {
   if (S.robot.learning && !wasLearning) $('jointbox').open = true;     // learning mode: the sliders are how to move the robot
   wasLearning = S.robot.learning;
   const lock = !S.canJog(); $('jointbox').classList.toggle('locked', lock);
-  for (const b of document.querySelectorAll('#jointsliders .jbtn, #jointbox .gonear')) b.disabled = lock;
+  for (const b of document.querySelectorAll('#jointsliders .jbtn, #jointbox .gonear, #xyzbtns .xyz')) b.disabled = lock;
+  if ($('jointbox').open) { const p = S.toolPose(); $('xyzpose').textContent = `x ${(p[0] * 1000).toFixed(1)}  y ${(p[1] * 1000).toFixed(1)}  z ${(p[2] * 1000).toFixed(1)} mm  ·  yaw ${(p[5] * 180 / Math.PI).toFixed(1)}°`; }
   S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
 }, 100);
 for (const ev of ['pointerdown', 'wheel', 'dblclick', 'keydown', 'contextmenu'])   // not move/up: the 3D view must see a drag end
@@ -383,6 +384,15 @@ try { if (localStorage.getItem('sim_cammodel') === '0') $('cammodel').checked = 
 S.showCameraModel($('cammodel').checked);
 $('cammodel').onchange = () => { S.showCameraModel($('cammodel').checked); try { localStorage.setItem('sim_cammodel', $('cammodel').checked ? '1' : '0'); } catch (e) {} };
 for (const b of document.querySelectorAll('#jointbox .gonear')) b.onclick = () => S.goNear(b.dataset.sq);
+// straight-line buttons: one step a press, hold to repeat
+for (const b of document.querySelectorAll('#xyzbtns .xyz')) {
+  const once = () => { const st = Number($('xyzstep').value) / 1000, sg = Number(b.dataset.s);
+    if (b.dataset.a === 't') S.jog(0, 0, 0, sg * 2 * Math.PI / 180);
+    else S.jog(b.dataset.a === 'x' ? sg * st : 0, b.dataset.a === 'y' ? sg * st : 0, b.dataset.a === 'z' ? sg * st : 0, 0); };
+  let t1 = null, t2 = null; const end = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.disabled) return; once(); t1 = setTimeout(() => { t2 = setInterval(once, 90); }, 400); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, end);
+}
 $('gopen').onclick = () => S.handGripper(true);
 $('gclose').onclick = () => S.handGripper(false);
 $('gsleep').onclick = () => [0, 0.55, -1.2, 0, 0, 0].forEach((q, i) => S.setJoint(i, q));
