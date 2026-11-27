@@ -364,7 +364,7 @@ setInterval(() => {
   if (S.robot.learning && !wasLearning) $('jointbox').open = true;     // learning mode: the sliders are how to move the robot
   wasLearning = S.robot.learning;
   const lock = !S.canJog(); $('jointbox').classList.toggle('locked', lock);
-  for (const b of document.querySelectorAll('#jointsliders .jbtn')) b.disabled = lock;
+  for (const b of document.querySelectorAll('#jointsliders .jbtn, #jointbox .gonear')) b.disabled = lock;
   S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
 }, 100);
 for (const ev of ['pointerdown', 'wheel', 'dblclick', 'keydown', 'contextmenu'])   // not move/up: the 3D view must see a drag end
@@ -378,6 +378,7 @@ addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer)
 // Program windows open to the right of the joint panel (open or closed), so it stays reachable.
 window.__winLeft = () => Math.round($('jointbox').getBoundingClientRect().right) + 6;
 $('centreview').onclick = () => S.resetView();
+for (const b of document.querySelectorAll('#jointbox .gonear')) b.onclick = () => S.goNear(b.dataset.sq);
 $('gopen').onclick = () => S.handGripper(true);
 $('gclose').onclick = () => S.handGripper(false);
 $('gsleep').onclick = () => [0, 0.55, -1.2, 0, 0, 0].forEach((q, i) => S.setJoint(i, q));

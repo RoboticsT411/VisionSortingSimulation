@@ -537,6 +537,18 @@ export function setJoint(i, v) {
   if (!canJog()) return false;
   const [lo, hi] = JOINT_LIMITS[i]; robot.joints = robot.joints.slice(); robot.joints[i] = Math.max(lo, Math.min(hi, v)); updateArm(); return true;
 }
+// "Go near A / B / C" (joint panel): the gripper, pointing down, moves 20 mm above the level-1 pick-up height of
+// that square, centred over it. From there the student lowers and centres it with the sliders, then reads the position.
+const NEAR_TOOL_Z = 0.089 + 0.020;     // tool height of a level-1 pick in a hole, plus 20 mm
+export async function goNear(sq) {
+  if (!canJog()) return false;
+  const [x, y] = GEO.squares[sq], R = rpyToMat(0, Math.PI / 2, 0);
+  const j = ik(toolForGrip(x, y, NEAR_TOOL_Z, R), R);
+  if (!j) { changed(`Cannot reach square ${sq} from here.`); return false; }
+  await animate({ joint: true, from: robot.joints.slice(), to: j, dur: 1200 / robot.speed, check: () => fingerCollisions(new Set()) });
+  changed(`Gripper 20 mm above square ${sq}: lower and centre it with the sliders, then read the position.`);
+  return true;
+}
 export async function handGripper(open) { if (!canJog()) return false; await gripper(open); return true; }
 export function jog(dx, dy, dz, dyaw) {
   const p = currentPose(), R = mul(rz(dyaw || 0), rpyToMat(p[3], p[4], p[5]));
