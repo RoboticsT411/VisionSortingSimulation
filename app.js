@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261127-172239';
-import * as R from './real.js?v=20261127-172239';
-import * as UI from './ui.js?v=20261127-172239';
+import * as S from './scene.js?v=20261127-183126';
+import * as R from './real.js?v=20261127-183126';
+import * as UI from './ui.js?v=20261127-183126';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-172239').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-172239`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261127-172239');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-183126').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-183126`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261127-183126');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -379,6 +379,9 @@ addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer)
 // Program windows open to the right of the joint panel (open or closed), so it stays reachable.
 window.__winLeft = () => Math.round($('jointbox').getBoundingClientRect().right) + 6;
 $('centreview').onclick = () => S.resetView();
+try { if (localStorage.getItem('sim_cammodel') === '0') $('cammodel').checked = false; } catch (e) {}
+S.showCameraModel($('cammodel').checked);
+$('cammodel').onchange = () => { S.showCameraModel($('cammodel').checked); try { localStorage.setItem('sim_cammodel', $('cammodel').checked ? '1' : '0'); } catch (e) {} };
 for (const b of document.querySelectorAll('#jointbox .gonear')) b.onclick = () => S.goNear(b.dataset.sq);
 $('gopen').onclick = () => S.handGripper(true);
 $('gclose').onclick = () => S.handGripper(false);
@@ -418,6 +421,7 @@ if (!crossOriginIsolated) {
   out('This page needs to reload once to enable Python (cross-origin isolation)...\n', 'err');
 } else {
   S.initScene($('view'), $('preview'));
+  S.showCameraModel($('cammodel').checked);
   R.initReal();
   UI.initUI($('windows'), sendEvent);
   S.randomScene(6, ['red', 'yellow', 'green', 'blue', 'white', 'orange']);

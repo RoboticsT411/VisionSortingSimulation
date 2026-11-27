@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261127-172239';
+import * as ARM from './arm.js?v=20261127-183126';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -153,7 +153,7 @@ export function initScene(container, preview) {
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.008, 32), dark);
     foot.rotation.x = Math.PI / 2; foot.position.set(g.pos[0] + 0.03, g.pos[1], baseZ + 0.004);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), metal); arm.position.set(g.pos[0] + 0.015, g.pos[1], g.pos[2] - 0.022);
-    for (const m of [cam, pole, foot, arm]) { m.traverse(o => { o.castShadow = true; o.layers.set(1); }); scene.add(m); }
+    for (const m of [cam, pole, foot, arm]) { m.traverse(o => { o.castShadow = true; o.layers.set(1); }); scene.add(m); camModel.push(m); }
   }
 
   // table, mat, platform
@@ -691,6 +691,9 @@ function setupPointer(el) {
 }
 
 // ---------------------------------------------------------------- station camera
+// The camera on its stand in the 3D view can be hidden (it is never in the camera's own picture).
+const camModel = [];
+export function showCameraModel(on) { for (const m of camModel) m.visible = on; }
 // A real USB camera (real.js) can replace the station camera: frames then come from it.
 let externalCamera = null;
 export function setExternalCamera(fn) { externalCamera = fn; }

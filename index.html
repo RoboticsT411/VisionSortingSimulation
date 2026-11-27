@@ -187,6 +187,7 @@
       <div class="row">
         Lighting <select id="light"><option value="closed">Blinds closed</option><option value="open">Blinds open</option><option value="lamp">Desk lamp (lighting test)</option></select>
         Robot speed <select id="speed"><option value="1">Real</option><option value="3">3×</option><option value="10">10×</option></select>
+        <label title="The USB camera on its stand, in front of the platform"><input type="checkbox" id="cammodel" checked> Camera stand</label>
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
       <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
@@ -250,7 +251,7 @@
         <li>As on the real robot, a move that presses the gripper on a cube or into the platform stops with a "collision" error.</li>
         <li><b>Learning mode</b> (step 1.1): move the robot with <b>Move the joints by hand</b>, then press <b>Read robot position</b>. The mouse only moves the 3D view.</li>
         <li>The first program that connects after the page opens runs the robot's <b>auto calibration</b> (axes 1, 2 and 3 move to their limits, about 25 s at real speed); after that it is skipped, as on the real robot until it is switched off. Moving the arm by hand, it cannot pass through the platform or its own base.</li>
-        <li>The camera (on its stand in front of the platform) behaves like the lab's: automatic exposure and colour change when the arm is in view, and the focus hunts until step 1.3 locks it.</li>
+        <li>The camera (on its stand in front of the platform; untick <b>Camera stand</b> to hide the stand in the 3D view) behaves like the lab's: automatic exposure and colour change when the arm is in view, and the focus hunts until step 1.3 locks it.</li>
         <li>Use <b>Desk lamp</b> for the lighting test in step 3 (collect it with <code>--dataset dataset_lighting2</code>).</li>
       </ul>
       <h3>Real robot and camera (in the lab)</h3>
@@ -272,6 +273,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261127-172239"></script>
+<script type="module" src="app.js?v=20261127-183126"></script>
 </body>
 </html>
