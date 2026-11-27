@@ -61,17 +61,34 @@ if os.path.exists(os.path.join(P, 'config.py')) and not os.path.exists(F):
         if n != 'AI-VISION-SORTING' and not n.startswith('LAB-') and not n.startswith('.sim'):
             shutil.move(os.path.join(P, n), os.path.join(F, n))`);
   // Each file from the site is copied into the student's folder once. Files they delete, rename or move
-  // stay that way; files added to the site later still arrive. "Put back the original" copies them all again.
+  // stay that way; files added to the site later still arrive. When the site updates a file, it replaces the
+  // student's copy only if they have not changed it. "Put back the original" copies them all again.
   const MAN = PROJECT + '/.sim_seeded.json';
-  let seeded = []; try { seeded = JSON.parse(py.FS.readFile(MAN, { encoding: 'utf8' })); } catch (e) {}
-  const had = new Set(seeded); let fresh = 0;
-  for (const [path, text] of Object.entries(msg.projectFiles)) {
-    const full = PROJECT + '/' + path;
-    let exists = true; try { py.FS.stat(full); } catch (e) { exists = false; }
-    if (msg.overwrite || (!exists && !had.has(path))) { py.FS.mkdirTree(full.split('/').slice(0, -1).join('/')); py.FS.writeFile(full, text); fresh++; }
-    had.add(path);
+  let seeded = {}; try { seeded = JSON.parse(py.FS.readFile(MAN, { encoding: 'utf8' })); } catch (e) {}
+  const read = f => { try { return py.FS.readFile(f, { encoding: 'utf8' }); } catch (e) { return null; } };
+  if (Array.isArray(seeded)) {
+    // Simulator before 26 Nov 2026 (no record of the files' contents): the vision sorting project changed a lot
+    // (marker layout 230 x 140 mm, new step 1.5 and step 4), so its program files are replaced once and the old
+    // calibration is kept aside. Labs 1 to 4 (the students' own code) are left alone.
+    const old = new Set(seeded); seeded = {};
+    for (const path of old) seeded[path] = path.startsWith('AI-VISION-SORTING/') ? 'replace' : null;
+    py.runPython(`import os
+F = os.path.join(${JSON.stringify(PROJECT)}, 'AI-VISION-SORTING')
+for n in ('step1_measure_markers.py',):
+    if os.path.exists(os.path.join(F, n)): os.remove(os.path.join(F, n))
+c = os.path.join(F, 'calibration')
+if os.path.isdir(c) and not os.path.exists(c + '_before_update'): os.rename(c, c + '_before_update')`);
   }
-  py.FS.writeFile(MAN, JSON.stringify([...had]));
+  const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + t.length; };
+  let fresh = 0;
+  for (const [path, text] of Object.entries(msg.projectFiles)) {
+    const full = PROJECT + '/' + path, now = read(full), was = seeded[path];
+    const untouched = now !== null && (was === 'replace' || (was && hash(now) === was));
+    const write = msg.overwrite || (now === null && !(path in seeded)) || (untouched && hash(now) !== hash(text));
+    if (write) { py.FS.mkdirTree(full.split('/').slice(0, -1).join('/')); py.FS.writeFile(full, text); fresh++; }
+    if (write || was === undefined || was === 'replace' || untouched) seeded[path] = hash(text);
+  }
+  py.FS.writeFile(MAN, JSON.stringify(seeded));
   await new Promise(r => py.FS.syncfs(false, r));
   py.runPython(`import sys; sys.path.insert(0, ${JSON.stringify(SHIMS)}); import browser_boot`);
   post({ type: 'ready', fresh });

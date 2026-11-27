@@ -6,10 +6,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
 // The lab board (Juan's measurements): 388 mm back to front, 259 mm across, 6 mm thick; the robot's right back
 // suction cup 30 mm from the back and right edges. Holes A, B, C (25 x 25 mm, 6 mm deep) as in the
-// Niryo One browser simulator. ArUco markers on 34 mm paper, flush with the board's corners at the
-// front, 140 mm back from those (ID 0 to ID 3); 225 mm apart across, which is what the board allows.
-const BOARD_X = [-0.128, 0.260], BOARD_Y = [-0.1425, 0.1165], PAPER = 0.034;
-const MX1 = BOARD_X[1] - PAPER / 2, MX0 = MX1 - 0.140, MY0 = BOARD_Y[0] + PAPER / 2, MY1 = BOARD_Y[1] - PAPER / 2;
+// Niryo One browser simulator. ArUco markers (DICT_4X4_50, 24 mm) on 29 mm paper, the far pair flush
+// with the board's front edge; centres 140 mm back to front and 230 mm across (centred on the board),
+// as printed and measured in the lab (MARKER_LAYOUT_MM in config.py).
+const BOARD_X = [-0.128, 0.260], BOARD_Y = [-0.1425, 0.1165], PAPER = 0.029;
+const MX1 = BOARD_X[1] - PAPER / 2, MX0 = MX1 - 0.140, MYC = (BOARD_Y[0] + BOARD_Y[1]) / 2, MY0 = MYC - 0.115, MY1 = MYC + 0.115;
 export const GEO = {
   sheet: { xmin: BOARD_X[0], xmax: BOARD_X[1], ymin: BOARD_Y[0], ymax: BOARD_Y[1] },
   markers: { 3: [MX0, MY0], 2: [MX0, MY1], 0: [MX1, MY0], 1: [MX1, MY1] },
@@ -18,7 +19,7 @@ export const GEO = {
   squareMm: 25, holeDepth: 0.006,   // holes cut through the 6 mm board
   circles: [],
   cube: 0.02,
-  zone: { xmin: 0.132, xmax: 0.178, ymin: -0.098, ymax: 0.07 },   // where random cubes are placed (inside the pick zone)
+  zone: { xmin: MX0 + 0.03, xmax: MX1 - 0.02, ymin: MY0 + 0.02, ymax: MY1 - 0.02 },   // where random cubes are placed: the pick zone (markers and A, B, C left out below)
   camera: { pos: [0.40, -0.02, 0.47], look: [0.173, -0.013, 0.0], fov: 30 },
 };
 const ARUCO = { 0: [[0,0,0,0,0,0],[0,1,0,1,1,0],[0,0,1,0,1,0],[0,0,0,1,1,0],[0,0,0,1,0,0],[0,0,0,0,0,0]],
@@ -201,6 +202,8 @@ function toolFrame() {
   return { P: k.P, a, fy: col(k.R, 1), fz, G: add(add(k.P, a, ARM.GRIP[0]), fz, ARM.GRIP[2]), T: add(add(k.P, a, ARM.FINGER.tip), fz, ARM.FINGER.z) };
 }
 const fingerYaw = () => { const f = toolFrame(); return Math.atan2(f.fy[1], f.fy[0]); };
+// For tests and the page: where the grip point (between the fingertips) is, and which way the fingers face.
+export function gripInfo() { const f = toolFrame(); return { G: f.G, T: f.T, yaw: fingerYaw(), open: robot.open, held: robot.held ? robot.held.id : null }; }
 
 // ---------------------------------------------------------------- cubes
 export function addCube(colour, x, y, yaw) {
@@ -220,6 +223,7 @@ function freeSpot(margin) {
     const x = z.xmin + Math.random() * (z.xmax - z.xmin), y = z.ymin + Math.random() * (z.ymax - z.ymin);
     if (GEO.circles.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < 0.026)) continue;          // not in a round hole
     if (Object.values(GEO.squares).some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 0.04)) continue;  // away from A, B, C
+    if (Object.values(GEO.markers).some(([mx, my]) => Math.hypot(mx - x, my - y) < 0.045)) continue; // off the markers (and not hiding them from the camera)
     if (cubes.every(c => c.slot || Math.hypot(c.x - x, c.y - y) > (margin || 0.042))) return [x, y];
   }
   return null;
@@ -302,8 +306,9 @@ function stepAnim() {
   const t = Math.min(1, (performance.now() - a.t0) / a.dur);
   const s = t * t * (3 - 2 * t);
   robot.joints = a.joint ? a.from.map((v, i) => v + (a.to[i] - v) * s) : (a.path(s) || robot.joints);
-  if (a.check) a.check();
+  const stopped = a.check ? a.check() : null;
   updateArm();
+  if (stopped) { robot.anim = null; changed(stopped); a.done({ error: COLLISION }); return; }   // the robot stops where it is
   if (t >= 1) { robot.anim = null; a.done(); }
 }
 function animate(spec) {
@@ -322,11 +327,12 @@ async function movePose(target) {
   const turn = q0.angleTo(q1);
   const dur = Math.max(350, 1000 * Math.max(dist / 0.12, turn / 1.4)) / robot.speed;
   const hit = new Set();
-  await animate({ dur, path: s => {
+  const res = await animate({ dur, path: s => {
       const q = q0.clone().slerp(q1, s), m = new THREE.Matrix4().makeRotationFromQuaternion(q).elements;
       const R = [[m[0], m[4], m[8]], [m[1], m[5], m[9]], [m[2], m[6], m[10]]];
       return ik([k0.P[0] + (x - k0.P[0]) * s, k0.P[1] + (y - k0.P[1]) * s, k0.P[2] + (z - k0.P[2]) * s], R);
     }, check: () => fingerCollisions(hit) });
+  if (res && res.error) return { ok: false, data: res.error };
   robot.joints = j1; updateArm();
   return { ok: true, data: null };
 }
@@ -334,16 +340,24 @@ const m4 = R => new THREE.Matrix4().set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R
 
 async function moveJoints(j) {
   const d = Math.max(...j.map((v, i) => Math.abs(v - robot.joints[i])));
-  await animate({ joint: true, from: robot.joints.slice(), to: j.slice(), dur: Math.max(300, 1000 * d / 1.2) / robot.speed, check: () => fingerCollisions(new Set()) });
+  const r = await animate({ joint: true, from: robot.joints.slice(), to: j.slice(), dur: Math.max(300, 1000 * d / 1.2) / robot.speed, check: () => fingerCollisions(new Set()) });
+  if (r && r.error) return { ok: false, data: r.error };
   return { ok: true, data: null };
 }
 
+// The real Niryo One stops a move when a motor cannot follow it, e.g. the gripper pressing on something.
+const COLLISION = 'Command has been aborted due to a collision or a motor not able to follow the given command';
+const inHole = (x, y) => Object.values(GEO.squares).some(([sx, sy]) => Math.abs(x - sx) < GEO.squareMm / 2000 && Math.abs(y - sy) < GEO.squareMm / 2000);
 // A finger coming down on a cube. Foam and the finger's rounded edge forgive a small overlap
-// (up to 2 mm): the cube is nudged into the gap. More than that and the finger lands on top and pushes it.
+// (up to 2 mm): the cube is nudged into the gap. More than that and the finger lands on top of the cube:
+// pressed 3 mm into the foam, the robot stops (collision). A fingertip pressed into the platform also stops it.
+// Returns a message when the robot stops, otherwise nothing.
 function fingerCollisions(hit) {
   const f = toolFrame();
   const goingDown = robot.lastTz === undefined || f.T[2] < robot.lastTz - 1e-5; robot.lastTz = f.T[2];
-  if (!goingDown) return;                                                            // only a finger coming down lands on a cube
+  if (!goingDown) return;                                                            // only a finger coming down lands on something
+  if (robot.connected && f.T[2] < (inHole(f.T[0], f.T[1]) ? -GEO.holeDepth : 0) - 0.001)
+    return 'The gripper pressed on the platform: the robot STOPPED (collision).';
   const hy = [f.fy[0], f.fy[1]], hl = Math.hypot(...hy); if (hl < 0.5) return;     // fingers not pointing down
   const ey = [hy[0] / hl, hy[1] / hl], ez = [-ey[1], ey[0]];
   for (const c of cubes) {
@@ -366,6 +380,9 @@ function fingerCollisions(hit) {
       const s = ymax - gap > 0 ? -over : over;
       c.x += s * ey[0]; c.y += s * ey[1]; placeCube(c); continue;
     }
+    if (robot.connected && f.T[2] < c.z + GEO.cube / 2 - 0.003)
+      return `The gripper pressed on the ${c.colour} cube: the robot STOPPED (collision).`;
+    if (robot.connected) { hit.delete(c.id); continue; }   // only touching the top so far: it stops if it goes further
     const away = Math.atan2(c.y - f.G[1], c.x - f.G[0]);
     c.x += 0.007 * Math.cos(away); c.y += 0.007 * Math.sin(away); c.yaw += 0.35 * (Math.random() < 0.5 ? 1 : -1);
     placeCube(c); changed(`A finger landed on the ${c.colour} cube and pushed it.` + (robot.debugOn ? ' ' + JSON.stringify(robot.debug) : ''));

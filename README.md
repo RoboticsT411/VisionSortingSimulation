@@ -30,13 +30,18 @@ reads keys pressed on the page, except while typing in a text box.
 
 ## Updating the student files
 
-The program files come from `project/student.json`, built from the student package:
+The program files come from `project/student.json`, built from the VisionSortingMaster project folder:
 
-    python build_site.py            # student package only, for publishing
-    python build_site.py --staff    # also staff.json, for local testing with ?pkg=staff
+    python build_site.py ../VisionSortingMaster
 
-`build_site.py` appends the simulator's settings to `config.py` (robot "Simulator",
-20 mm cubes, camera position) and adds `stations/simulator.json` (Lab 5 positions).
+`build_site.py` keeps Labs 1 to 4, takes every program file of the vision sorting project, appends the
+simulator's settings to `config.py` (robot "Simulator", 20 mm cubes, camera position, parallax height)
+and keeps `stations/simulator.json` (the simulated station's Lab 5 positions).
+
+When a student opens the page after an update, each file they have not changed is replaced by the new
+one; files they changed are kept. (Students who used the simulator before 26 Nov 2026 get the vision
+sorting program files replaced once, and their old `calibration` folder is renamed
+`calibration_before_update`, because the marker layout changed.)
 
 ## Testing locally
 
@@ -57,7 +62,8 @@ loaded from it on 127.0.0.1; add `?cdn` to use jsDelivr instead.
 | `scene.js` | 3D station, gripper, grasping and stacking, station camera |
 | `arm.js` | Niryo One: Niryo's joint chain, inverse kinematics, link and Gripper 1 meshes |
 | `ui.js` | OpenCV windows, Tk windows, message boxes |
-| `worker.js` | Runs Python; blocking calls through shared memory |
+| `worker.js` | Runs Python; blocking calls through shared memory; copies and updates the student's files |
+| `build_site.py` | Builds `project/student.json` from the VisionSortingMaster folder |
 | `py/` | Python stand-ins: camera and windows (`browser_cv2.py`), robot client (`niryo_one_tcp_client.py`), Tk (`tkinter/`), voice (`voice_commands.py`), start-up (`browser_boot.py`) |
 | `lib/` | three.js, OrbitControls, BufferGeometryUtils, fflate; `lib/niryo/` the Niryo One meshes |
 

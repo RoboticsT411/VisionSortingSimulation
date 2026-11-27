@@ -104,7 +104,7 @@ async function handleRequest(kind, p) {
 
 // ---------------------------------------------------------------- run / stop
 const P1 = 'AI-VISION-SORTING/';                // Project 1's folder
-const PROGRAMS = ['step1_lab5_positions.py', 'step1_tune_camera.py', 'step1_measure_markers.py', 'mapping.py',
+const PROGRAMS = ['step1_lab5_positions.py', 'step1_tune_camera.py', 'mapping.py',
   'step1_check_calibration.py', 'step2_collect_data.py', 'step3_train.py', 'step3_baseline_hsv.py',
   'step3_live_detect.py', 'step3_experiments.py', 'explore_kmeans.py', 'step4_sort_blocks.py', 'trials_summary.py',
   'progress.py', 'test_wrist_turn.py', 'voice_commands.py'].map(f => P1 + f);

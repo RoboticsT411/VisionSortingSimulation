@@ -117,7 +117,7 @@
 <header>
   <h1>Project 1 · Vision sorting simulator</h1>
   <select id="program" title="Program to run"></select>
-  <input id="args" placeholder="options, e.g. --dry-run" size="16" title="Command-line options">
+  <input id="args" placeholder="options, e.g. --measure-offset" size="16" title="Command-line options">
   <button id="run" disabled>Run</button>
   <button id="stop" disabled title="Stop the program (as Ctrl+C)">Stop</button>
   <span id="runlabel"></span>
@@ -182,7 +182,7 @@
       <p>The lab station for Project 1 in your browser: a Niryo One, the platform with its four markers, squares A, B and C, foam cubes and the camera. The project's Python programs run here unchanged, in the browser, with the same windows, keys and robot commands as in the lab.</p>
       <h3>Running a program</h3>
       <ol>
-        <li>Choose the program at the top (they are in step order), add options if needed (for example <code>--dry-run</code>) and press <b>Run</b>.</li>
+        <li>Choose the program at the top (they are in step order), add options if needed (for example <code>--measure-offset</code> for step 4) and press <b>Run</b>.</li>
         <li>Windows open on top of the page. Click a camera picture before pressing a key: as in the lab, it only receives keys when selected.</li>
         <li><b>Stop</b> works like Ctrl+C. <b>Restart Python</b> is for a program that does not stop.</li>
       </ol>
@@ -194,13 +194,16 @@
         <li>Drag a cube to move it, use the wheel over a cube to turn it (Shift = 15° steps), double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in.</li>
         <li><b>Move the joints by hand</b> opens six joint sliders and gripper buttons. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
         <li>Click × on the camera picture to hide it, and <b>Show camera</b> to bring it back.</li>
-        <li><b>Learning mode</b> (steps 1.1 and 1.4): drag on the platform to move the gripper; click the 3D view, then use the arrow keys (Shift = 5 mm), PgUp and PgDn for height, and [ ] to turn.</li>
+        <li>In the camera windows the arrow keys work as in the lab (guided picks in step 4: LEFT/RIGHT turn the gripper, UP/DOWN change the height).</li>
+        <li>As on the real robot, a move that presses the gripper on a cube or into the platform stops with a "collision" error.</li>
+        <li><b>Learning mode</b> (step 1.1): drag on the platform to move the gripper; click the 3D view, then use the arrow keys (Shift = 5 mm), PgUp and PgDn for height, and [ ] to turn.</li>
         <li>The camera behaves like the lab's: automatic exposure and colour change when a hand or the arm is in view, and the focus hunts until step 1.3 locks it.</li>
         <li>Use <b>Desk lamp</b> for the lighting test in step 3 (collect it with <code>--dataset dataset_lighting2</code>).</li>
       </ul>
       <h3>Differences from the lab</h3>
       <ul>
         <li>Choose the robot <b>Simulator</b> in step 1.1; its Lab 5 positions can be loaded.</li>
+        <li>While the robot moves in steps 1.5 and 4, the camera picture pauses; it updates again when the move ends (the 3D view keeps moving).</li>
         <li>Voice commands use the browser's speech recognition (Chrome or Edge), or words typed in the voice box.</li>
         <li>The simulated pictures are cleaner than the real camera: expect higher accuracy here than in the lab. Final results for your report come from the real station.</li>
       </ul>

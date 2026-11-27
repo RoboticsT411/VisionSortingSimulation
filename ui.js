@@ -26,7 +26,9 @@ let z = 10;
 function front(p) { p.style.zIndex = ++z; }
 
 // ---------------------------------------------------------------- OpenCV windows
-const KEYMAP = { Enter: 13, Backspace: 8, Escape: 27, Tab: 9, Delete: 127, ' ': 32 };
+// Arrow keys give the codes cv2.waitKeyEx() returns on Windows, as on the lab PCs.
+const KEYMAP = { Enter: 13, Backspace: 8, Escape: 27, Tab: 9, Delete: 127, ' ': 32,
+  ArrowLeft: 2424832, ArrowUp: 2490368, ArrowRight: 2555904, ArrowDown: 2621440 };
 export function cvOpen(name) {
   if (cvWins[name]) return cvWins[name];
   const w = panel(name, () => { sendEvent({ type: 'winclose', name }); cvClose(name); });
@@ -38,7 +40,7 @@ export function cvOpen(name) {
   w.p.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const code = KEYMAP[e.key] ?? (e.key.length === 1 ? e.key.charCodeAt(0) : null);
-    if (code !== null) { sendEvent({ type: 'key', code }); e.preventDefault(); }
+    if (code !== null) { sendEvent({ type: 'key', code }); e.preventDefault(); e.stopPropagation(); }
   });
   const mouse = (ev, e) => {
     const r = c.getBoundingClientRect();
