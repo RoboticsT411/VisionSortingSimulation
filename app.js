@@ -1,6 +1,6 @@
-import * as S from './scene.js';
-import * as R from './real.js';
-import * as UI from './ui.js';
+import * as S from './scene.js?v=20261127-165426';
+import * as R from './real.js?v=20261127-165426';
+import * as UI from './ui.js?v=20261127-165426';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json').then(r => r.json()), fetch(`project/${PACKAGE}.json`).then(r => r.json())]);
-  worker = new Worker('worker.js');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261127-165426').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261127-165426`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261127-165426');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -390,7 +390,6 @@ $('hidecam').onclick = () => $('view').classList.add('nocam');
 $('showcam').onclick = () => $('view').classList.remove('nocam');
 $('emptysq').onclick = () => S.emptySquares();
 $('light').onchange = e => S.setLighting(e.target.value);
-$('hand').onchange = e => S.setHand(e.target.checked);
 $('speed').onchange = e => S.robot.speed = Number(e.target.value);
 $('problems').onchange = e => S.robot.problems = e.target.checked;
 S.on('change', msg => { $('event').textContent = msg; $('event').classList.remove('flash'); void $('event').offsetWidth; $('event').classList.add('flash'); });

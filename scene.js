@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js';
+import * as ARM from './arm.js?v=20261127-165426';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -127,7 +127,7 @@ export function initScene(container, preview) {
   container.appendChild(renderer.domElement);
   scene = new THREE.Scene(); scene.background = new THREE.Color('#d9dde2');
 
-  userCam = new THREE.PerspectiveCamera(45, 1, 0.01, 10); userCam.up.set(0, 0, 1);
+  userCam = new THREE.PerspectiveCamera(45, 1, 0.01, 10); userCam.up.set(0, 0, 1); userCam.layers.enable(1);   // also sees the camera model
   userCam.position.set(0.95, -0.62, 0.72);
   controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12);
   controls.minDistance = 0.15; controls.maxDistance = 3;      // zooming can no longer lose the robot
@@ -138,6 +138,23 @@ export function initScene(container, preview) {
   stationCam = new THREE.PerspectiveCamera(g.fov, 16 / 9, 0.01, 5); stationCam.up.set(0, 0, 1);
   stationCam.position.set(...g.pos); stationCam.lookAt(...g.look);
   target = new THREE.WebGLRenderTarget(1280, 720, { colorSpace: THREE.SRGBColorSpace });
+  // The USB camera itself, on its stand, so you can see where the pictures come from. It is drawn in the 3D view
+  // only (layer 1), not in the camera's own picture.
+  {
+    const dark = new THREE.MeshStandardMaterial({ color: '#222831', roughness: 0.5 }), metal = new THREE.MeshStandardMaterial({ color: '#8a929c', metalness: 0.6, roughness: 0.35 });
+    const cam = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.03, 0.03), dark); cam.add(body);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 24), new THREE.MeshStandardMaterial({ color: '#0b0d10', roughness: 0.1, metalness: 0.3 }));
+    lens.rotation.x = Math.PI / 2; lens.position.set(0, 0, -0.017); cam.add(lens);       // the camera looks along its -z
+    cam.position.set(...g.pos); cam.up.set(0, 0, 1); cam.lookAt(...g.look); cam.rotateY(Math.PI);   // Object3D.lookAt points +z: turn the lens to the target
+    const baseZ = -GEO.holeDepth, poleH = g.pos[2] - 0.03 - baseZ;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, poleH, 16), metal);
+    pole.rotation.x = Math.PI / 2; pole.position.set(g.pos[0] + 0.03, g.pos[1], baseZ + poleH / 2);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.008, 32), dark);
+    foot.rotation.x = Math.PI / 2; foot.position.set(g.pos[0] + 0.03, g.pos[1], baseZ + 0.004);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), metal); arm.position.set(g.pos[0] + 0.015, g.pos[1], g.pos[2] - 0.022);
+    for (const m of [cam, pole, foot, arm]) { m.traverse(o => { o.castShadow = true; o.layers.set(1); }); scene.add(m); }
+  }
 
   // table, mat, platform
   const table = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#b9a98c', roughness: 0.9 }));
@@ -501,7 +518,7 @@ export async function robotCommand(cmd, args) {
   if (cmd === 'quit') { robot.connected = false; return ok; }
   if (!robot.connected) return { ok: false, data: 'not connected' };
   switch (cmd) {
-    case 'calibrate': await sleep(600 / robot.speed); return ok;
+    case 'calibrate': return calibrate();
     case 'change_tool': case 'set_arm_max_velocity': return ok;
     case 'open_gripper': return gripper(true);
     case 'close_gripper': return gripper(false);
@@ -533,9 +550,60 @@ export function programEnded() {
 // Allowed when learning mode is on or no program is connected, and never while the arm is moving.
 export const JOINT_LIMITS = ARM.CHAIN.map(c => c[3]);
 export function canJog() { return !robot.shadow && !robot.anim && (robot.learning || !robot.connected); }
+// Auto calibration, as on the real arm: the first calibrate() after the page opens (the robot was "switched on")
+// runs the sequence; later calls return at once, as the real robot does once it is calibrated.
+// Axes 1, 2 and 3 (the stepper motors) each turn until they reach their limit, back off, go to the limit again
+// (where the zero is set), then the arm returns to its resting position. Axes 4 to 6 need no calibration.
+async function calibrate() {
+  if (robot.calibrated) return { ok: true, data: null };
+  changed('Auto calibration: axes 1, 2 and 3 move to their limits, then the arm rests (about 25 s at real speed). Keep clear.');
+  const L = JOINT_LIMITS, ends = [L[0][1] - 0.05, L[1][1] - 0.02, L[2][0] + 0.02];
+  const go = async (j, rate) => {
+    const d = Math.max(...j.map((q, i) => Math.abs(q - robot.joints[i])));
+    await animate({ joint: true, from: robot.joints.slice(), to: j, dur: Math.max(250, 1000 * d / rate) / robot.speed });
+    robot.joints = j; updateArm();
+  };
+  // start from a safe, folded pose: arm up and back over the base
+  await go([robot.joints[0], 0.3, -1.0, 0, 0, 0], 0.8);
+  for (let i = 0; i < 3; i++) {
+    const back = robot.joints.slice(); const lim = robot.joints.slice(); lim[i] = ends[i];
+    await go(lim, 0.6);                                         // to the limit
+    const off = lim.slice(); off[i] += i === 2 ? 0.12 : -0.12; await go(off, 0.4);   // back off
+    await go(lim, 0.15);                                        // slowly to the limit again: the zero is set here
+    await sleep(300 / robot.speed);
+    if (i === 0) await go(back, 0.8);                           // axis 1 back to the middle
+  }
+  await go([0, 0.55, -1.2, 0, 0, 0], 0.8);                     // resting position
+  robot.calibrated = true;
+  changed('Calibration done.');
+  return { ok: true, data: null };
+}
+// Moving the arm by hand (sliders, Go near): like the real arm, it cannot pass through the platform or its own base.
+// Points along the forearm, wrist and gripper must stay above the platform (or inside a hole, no deeper than its
+// floor) and outside the base column. Returns a reason when the pose is not allowed, otherwise null.
+const P3 = (M, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M);
+function blocked(j) {
+  const { links, tool } = ARM.fkAll(j);
+  const pts = [];
+  const elbow = P3(links[3], 0, 0, 0), wrist = P3(links[4], 0, 0, 0);
+  for (let k = 0; k <= 4; k++) pts.push(elbow.clone().lerp(wrist, k / 4));                 // forearm
+  pts.push(P3(links[5], 0, 0, 0));                                                          // hand
+  for (const f of [0, 0.03, 0.06, ARM.FINGER.tip])                                          // gripper body and fingers
+    for (const side of [-0.016, 0, 0.016]) pts.push(P3(tool, f, side, ARM.FINGER.z));
+  for (const p of pts) {
+    const floor = inHoleXY(p.x, p.y) ? -GEO.holeDepth : 0;
+    if (p.z < floor + 0.001) return 'the gripper would go into the platform';
+    if (Math.hypot(p.x, p.y) < 0.075 && p.z < 0.20) return 'the arm would hit the robot\'s own base';
+  }
+  return null;
+}
+const inHoleXY = (x, y) => Object.values(GEO.squares).some(([sx, sy]) => Math.abs(x - sx) < GEO.squareMm / 2000 && Math.abs(y - sy) < GEO.squareMm / 2000);
 export function setJoint(i, v) {
   if (!canJog()) return false;
-  const [lo, hi] = JOINT_LIMITS[i]; robot.joints = robot.joints.slice(); robot.joints[i] = Math.max(lo, Math.min(hi, v)); updateArm(); return true;
+  const [lo, hi] = JOINT_LIMITS[i], j = robot.joints.slice(); j[i] = Math.max(lo, Math.min(hi, v));
+  const why = blocked(j);
+  if (why && !blocked(robot.joints)) { changed(`Not moved: ${why}.`); return false; }
+  robot.joints = j; updateArm(); return true;
 }
 // "Go near A / B / C" (joint panel): the gripper, pointing down, moves 20 mm above the level-1 pick-up height of
 // that square, centred over it. From there the student lowers and centres it with the sliders, then reads the position.
@@ -544,7 +612,7 @@ export async function goNear(sq) {
   if (!canJog()) return false;
   const [x, y] = GEO.squares[sq], R = rpyToMat(0, Math.PI / 2, 0);
   const j = ik(toolForGrip(x, y, NEAR_TOOL_Z, R), R);
-  if (!j) { changed(`Cannot reach square ${sq} from here.`); return false; }
+  if (!j || blocked(j)) { changed(`Cannot reach square ${sq} from here.`); return false; }
   await animate({ joint: true, from: robot.joints.slice(), to: j, dur: 1200 / robot.speed, check: () => fingerCollisions(new Set()) });
   changed(`Gripper 20 mm above square ${sq}: lower and centre it with the sliders, then read the position.`);
   return true;
@@ -630,3 +698,4 @@ function drawPreview() {
   previewCtx.putImageData(img, 0, 0);
 }
 export function stationCameraPosition() { return GEO.camera.pos; }
+export const armBlocked = j => blocked(j);
