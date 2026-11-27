@@ -38,6 +38,7 @@
   #left { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
   #view { flex: 1; min-height: 240px; position: relative; outline: none; }
   #view canvas { display: block; }
+  #centreview { position: absolute; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; padding: 3px 8px; opacity: .9; }
   #event { position: absolute; left: 10px; bottom: 10px; background: rgba(20,30,45,.82); color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 13px; pointer-events: none; max-width: 70%; }
   #event:empty { display: none; }
   #event.flash { animation: flash 1.2s; }
@@ -167,6 +168,7 @@
       </details>
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
+      <button id="centreview" title="Back to the starting view of the robot and the platform">⌖ Centre robot</button>
       <div id="event"></div>
     </div>
     <div id="controls">
@@ -227,6 +229,7 @@
       <h3>Running a program</h3>
       <ol>
         <li>Choose the program at the top (they are in step order), add options if needed (for example <code>--measure-offset</code> for step 4) and press <b>Run</b>.</li>
+        <li><b>⌖ Centre robot</b> (bottom right of the 3D view) brings back the starting view if you lose the robot.</li>
         <li>Windows open on top of the page. Click a camera picture before pressing a key: as in the lab, it only receives keys when selected. Drag a window by its title bar; drag its bottom-right corner to make it smaller or larger.</li>
         <li><b>Stop</b> works like Ctrl+C. <b>Restart Python</b> is for a program that does not stop.</li>
       </ol>

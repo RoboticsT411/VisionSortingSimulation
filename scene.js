@@ -129,7 +129,9 @@ export function initScene(container, preview) {
 
   userCam = new THREE.PerspectiveCamera(45, 1, 0.01, 10); userCam.up.set(0, 0, 1);
   userCam.position.set(0.95, -0.62, 0.72);
-  controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12); controls.update();
+  controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12);
+  controls.minDistance = 0.15; controls.maxDistance = 3;      // zooming can no longer lose the robot
+  controls.update();
 
   const g = GEO.camera;
   stationCam = new THREE.PerspectiveCamera(g.fov, 16 / 9, 0.01, 5); stationCam.up.set(0, 0, 1);
@@ -185,6 +187,10 @@ export function setLighting(kind) {
   if (lights.d.shadow.camera.isOrthographicCamera) Object.assign(lights.d.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4 });
   lights.d.shadow.bias = -0.0005;
   scene.add(lights.h); scene.add(lights.d);
+}
+// "Centre robot": back to the starting view of the station.
+export function resetView() {
+  userCam.position.set(0.95, -0.62, 0.72); userCam.up.set(0, 0, 1); controls.target.set(0.13, 0, 0.12); controls.update();
 }
 export function viewFrom(pos, look) { userCam.position.set(...pos); controls.target.set(...look); controls.update(); }
 export function setHand(on) { hand.visible = on; }

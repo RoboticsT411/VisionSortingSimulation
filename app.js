@@ -62,7 +62,11 @@ async function onWorker(e) {
   if (m.type === 'out') out(m.text);
   else if (m.type === 'err') out(m.text, 'err');
   else if (m.type === 'status') setStatus(m.text);
-  else if (m.type === 'ready') { ready = true; setStatus('Ready'); refreshFiles(); window.__ready = true; }
+  else if (m.type === 'ready') {
+    ready = true; setStatus('Ready'); window.__ready = true;
+    // Start on the code: the first program in the list opens in the editor, with the terminal under it.
+    refreshFiles().then(() => { if (!editorFile && !running && $('program').value) openFile($('program').value); });
+  }
   else if (m.type === 'running') { running = m.file; setRun(true); }
   else if (m.type === 'done') { keyboardOn = false; out(`\n[${running} finished${m.code ? ', exit code ' + m.code : ''}]\n`, 'meta'); running = null; setRun(false); S.programEnded(); UI.cvCloseAll(); UI.tkReset(); stopVoice(); refreshFiles(); window.__done = (window.__done || 0) + 1; }
   else if (m.type === 'imshow') UI.cvShow(m.name, m.w, m.h, m.buf, () => Atomics.store(ctrl, 4, 0));
@@ -360,7 +364,7 @@ setInterval(() => {
   for (const b of document.querySelectorAll('#jointsliders .jbtn')) b.disabled = lock;
   S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
 }, 100);
-for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'dblclick', 'keydown', 'contextmenu'])
+for (const ev of ['pointerdown', 'wheel', 'dblclick', 'keydown', 'contextmenu'])   // not move/up: the 3D view must see a drag end
   $('jointbox').addEventListener(ev, e => e.stopPropagation());     // keep the panel's mouse and keys away from the 3D view
 // The page itself never scrolls (focusing a field low in a window could otherwise push the header off the top).
 addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
@@ -370,6 +374,7 @@ const fitWindowsLayer = () => { $('windows').style.top = document.querySelector(
 addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer).observe(document.querySelector('header'));
 // Program windows open to the right of the joint panel (open or closed), so it stays reachable.
 window.__winLeft = () => Math.round($('jointbox').getBoundingClientRect().right) + 6;
+$('centreview').onclick = () => S.resetView();
 $('gopen').onclick = () => S.handGripper(true);
 $('gclose').onclick = () => S.handGripper(false);
 $('gsleep').onclick = () => [0, 0.55, -1.2, 0, 0, 0].forEach((q, i) => S.setJoint(i, q));
