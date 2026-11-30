@@ -47,6 +47,7 @@
   #modebadge.shadow { background: #1f6fd6; color: #fff; }
   #modebadge.twin { background: #d92d20; color: #fff; }
   #centreview { position: absolute; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; padding: 3px 8px; opacity: .9; }
+  #boardview { position: absolute; right: 120px; bottom: 10px; z-index: 5; font-size: 12px; padding: 3px 8px; opacity: .9; }
   #event { position: absolute; left: 10px; bottom: 10px; background: rgba(20,30,45,.82); color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 13px; pointer-events: none; max-width: 70%; }
   #event:empty { display: none; }
   #event.flash { animation: flash 1.2s; }
@@ -195,6 +196,7 @@
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
       <div id="modebadge" class="sim"><b>SIMULATION</b> · programs move the 3D robot</div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
+      <button id="boardview" title="The board from above with its rulers (robot at the top)">▦ Board from above</button>
       <button id="centreview" title="Back to the starting view of the robot and the platform">⌖ Centre robot</button>
       <div id="event"></div>
     </div>
@@ -212,6 +214,7 @@
         Lighting <select id="light"><option value="closed">Blinds closed</option><option value="open">Blinds open</option><option value="lamp">Desk lamp (lighting test)</option></select>
         Robot speed <select id="speed"><option value="1">Real</option><option value="3">3×</option><option value="10">10×</option></select>
         <label title="The USB camera on its stand, in front of the platform"><input type="checkbox" id="cammodel" checked> Camera stand</label>
+        <label title="Rulers beside the board (mm from its back right corner) and where the robot and holes are, to compare with the real board"><input type="checkbox" id="rulers" checked> Rulers</label>
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
       <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
@@ -306,6 +309,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-134538"></script>
+<script type="module" src="app.js?v=20261130-165742"></script>
 </body>
 </html>

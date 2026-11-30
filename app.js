@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261130-134538';
-import * as R from './real.js?v=20261130-134538';
-import * as UI from './ui.js?v=20261130-134538';
+import * as S from './scene.js?v=20261130-165742';
+import * as R from './real.js?v=20261130-165742';
+import * as UI from './ui.js?v=20261130-165742';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-134538').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-134538`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261130-134538');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-165742').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-165742`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261130-165742');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -401,8 +401,12 @@ addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer)
 // Program windows open to the right of the joint panel (open or closed), so it stays reachable.
 window.__winLeft = () => Math.round($('jointbox').getBoundingClientRect().right) + 6;
 $('centreview').onclick = () => S.resetView();
+$('boardview').onclick = () => S.boardView();
 try { if (localStorage.getItem('sim_cammodel') === '0') $('cammodel').checked = false; } catch (e) {}
 S.showCameraModel($('cammodel').checked);
+try { if (localStorage.getItem('sim_rulers') === '0') $('rulers').checked = false; } catch (e) {}
+S.showRulers($('rulers').checked);
+$('rulers').onchange = () => { S.showRulers($('rulers').checked); try { localStorage.setItem('sim_rulers', $('rulers').checked ? '1' : '0'); } catch (e) {} };
 $('cammodel').onchange = () => { S.showCameraModel($('cammodel').checked); try { localStorage.setItem('sim_cammodel', $('cammodel').checked ? '1' : '0'); } catch (e) {} };
 for (const b of document.querySelectorAll('#jointbox .gonear')) b.onclick = () => S.goNear(b.dataset.sq);
 // straight-line buttons: one step a press, hold to repeat

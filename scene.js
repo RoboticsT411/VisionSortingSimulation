@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-134538';
+import * as ARM from './arm.js?v=20261130-165742';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -163,6 +163,7 @@ export function initScene(container, preview) {
   const table = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#b9a98c', roughness: 0.9 }));
   table.position.set(0.2, 0, -GEO.holeDepth - 0.0001); table.receiveShadow = true; scene.add(table);
   benchLabel(-GEO.holeDepth);
+  rulers(-GEO.holeDepth);
     const s = GEO.sheet;
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(s.ymax - s.ymin, s.xmax - s.xmin),
     new THREE.MeshStandardMaterial({ map: platformTexture(), roughness: 0.85, alphaTest: 0.5 }));
@@ -236,6 +237,13 @@ export function resetView() {
   userCam.position.set(0.95, -0.62, 0.72); userCam.up.set(0, 0, 1); controls.target.set(0.13, 0, 0.12); controls.update();
 }
 export function viewDistance() { return userCam.position.distanceTo(controls.target); }
+// The board seen from above, robot at the top, rulers readable (height fitted to the window's shape)
+export function boardView() {
+  const s = GEO.sheet, cx = (s.xmin + s.xmax) / 2 + 0.01, cy = (s.ymin + s.ymax) / 2 - 0.035;
+  const aspect = userCam.aspect || 1.5, half = Math.max(0.27, 0.22 / Math.min(aspect, 1.6) * 1.6);
+  const h = half / Math.tan(userCam.fov * Math.PI / 360);
+  viewFrom([cx + 0.001, cy, Math.min(2.5, h)], [cx, cy, 0]);
+}
 export function viewFrom(pos, look) { userCam.position.set(...pos); controls.target.set(...look); controls.update(); }
 export function setHand(on) { hand.visible = on; }
 
@@ -795,6 +803,56 @@ function setupPointer(el) {
 // ---------------------------------------------------------------- station camera
 // The camera on its stand in the 3D view can be hidden (it is never in the camera's own picture).
 const camModel = [];
+// Rulers on the bench beside the board, to compare the simulated board with the real one. 0 is the board's
+// back right corner (the robot's right, as in the board measurements above): one ruler along the length
+// (back to front), one along the width (right to left). Layer 1: only the 3D view shows them.
+const rulerParts = [];
+function rulerTexture(lengthMm, title) {
+  const PX = 4, W = Math.round(lengthMm * PX) + 40, H = 150, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), x0 = 20;
+  g.fillStyle = 'rgba(255,253,240,0.92)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#222'; g.fillStyle = '#222'; g.lineWidth = 2; g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let mm = 0; mm <= lengthMm + 0.01; mm++) {
+    const x = x0 + mm * PX, len = mm % 50 === 0 ? 46 : mm % 10 === 0 ? 34 : mm % 5 === 0 ? 22 : 12;
+    g.lineWidth = mm % 10 === 0 ? 2.5 : 1.2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, len); g.stroke();
+    if (mm % 10 === 0) { g.font = (mm % 50 === 0 ? 'bold 30px' : '22px') + ' Arial'; g.fillText(String(mm), x, 50); }
+  }
+  const end = x0 + lengthMm * PX;          // the exact end (388 / 259 mm) marked in red
+  g.strokeStyle = '#c0392b'; g.lineWidth = 3; g.beginPath(); g.moveTo(end, 0); g.lineTo(end, 60); g.stroke();
+  g.fillStyle = '#c0392b'; g.font = 'bold 26px Arial'; g.textAlign = 'right'; g.fillText(lengthMm.toFixed(1).replace('.0', '') + ' mm', end - 8, 112);
+  g.fillStyle = '#222'; g.textAlign = 'left'; g.font = '24px Arial'; g.fillText(title, x0 + 4, 112);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return { tex: t, w: W / PX / 1000, h: H / PX / 1000, x0: x0 / PX / 1000 };
+}
+function rulers(z) {
+  const s = GEO.sheet, Lmm = (s.xmax - s.xmin) * 1000, Wmm = (s.ymax - s.ymin) * 1000;
+  const mat = r => new THREE.MeshBasicMaterial({ map: r.tex, transparent: true, depthWrite: false });
+  // length: along the robot's right edge, 0 at the back
+  const a = rulerTexture(Lmm, 'Length: from the BACK edge (robot side) to the front');
+  const ma = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), mat(a));
+  ma.position.set(s.xmin - a.x0 + a.w / 2, s.ymin - 0.002 - a.h / 2, z + 0.0004);
+  // (canvas top = +y: the ticks start at the board edge)
+  // width: along the front edge, 0 at the robot's right
+  const b = rulerTexture(Wmm, 'Width: from the RIGHT edge (robot’s right) to the left');
+  const mb = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), mat(b));
+  mb.rotation.z = Math.PI / 2; mb.position.set(s.xmax + 0.002 + b.h / 2, s.ymin - b.x0 + b.w / 2, z + 0.0004);
+  // where things are, in the same board millimetres
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 330;
+  const g = c.getContext('2d'); g.fillStyle = 'rgba(255,253,240,0.92)'; g.fillRect(0, 0, c.width, c.height);
+  const back = x => ((x - s.xmin) * 1000).toFixed(1).replace('.0', ''), right = y => ((y - s.ymin) * 1000).toFixed(1).replace('.0', '');
+  const lines = ['Simulated board, in mm from its BACK RIGHT corner (0, 0):', 'from the back / from the right',
+    `Robot base centre:  ${back(0)} / ${right(0)}`]
+    .concat(Object.entries(GEO.squares).map(([k, [x, y]]) => `Hole ${k} centre:  ${back(x)} / ${right(y)}   (${GEO.squareMm} mm square)`))
+    .concat([`Board ${Lmm.toFixed(0)} x ${Wmm.toFixed(0)} mm, ${(GEO.holeDepth * 1000).toFixed(0)} mm thick`]);
+  g.fillStyle = '#222'; g.textBaseline = 'top';
+  lines.forEach((l, i) => { g.font = i === 0 ? 'bold 34px Arial' : i === 1 ? 'italic 26px Arial' : '32px Arial'; g.fillText(l, 22, 14 + i * 44 + (i > 1 ? 8 : 0)); });
+  const tc = new THREE.CanvasTexture(c); tc.colorSpace = THREE.SRGBColorSpace; tc.anisotropy = 8;
+  const W = 0.20, mc = new THREE.Mesh(new THREE.PlaneGeometry(W, W * c.height / c.width), new THREE.MeshBasicMaterial({ map: tc, transparent: true, depthWrite: false }));
+  mc.rotation.z = Math.PI / 2;   // reads across, seen from above with the robot at the top (Board from above)
+  mc.position.set(s.xmin + 0.05 + W * c.height / c.width / 2, s.ymin - a.h - 0.015 - W / 2, z + 0.0004);
+  for (const m of [ma, mb, mc]) { m.layers.set(1); scene.add(m); rulerParts.push(m); }
+}
+export function showRulers(on) { for (const m of rulerParts) m.visible = on; }
 export function showCameraModel(on) { for (const m of camModel) m.visible = on; }
 // A real USB camera (real.js) can replace the station camera: frames then come from it.
 let externalCamera = null;
