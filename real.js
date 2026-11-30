@@ -8,7 +8,7 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261130-111007';
+import * as S from './scene.js?v=20261130-111849';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -78,7 +78,8 @@ export function startShadow() {
       const names = m.msg.name || [], pos = m.msg.position || [];
       const j = ARM_JOINTS.map((n, i) => { const k = names.indexOf(n); return k >= 0 ? pos[k] : pos[i]; });
       if (j.some(v => typeof v !== 'number' || !isFinite(v))) return;
-      S.shadowJoints(j); lastJoints = j;
+      const st = m.msg.header && m.msg.header.stamp, stampMs = st && st.secs ? st.secs * 1000 + (st.nsecs || 0) / 1e6 : 0;
+      S.shadowJoints(j, undefined, stampMs); lastJoints = j;
       lastMsg = performance.now();
       say((control ? `DIGITAL TWIN of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
           `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || calibrating || control ? 'bad' : 'ok');

@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-111007';
+import * as ARM from './arm.js?v=20261130-111849';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -186,7 +186,7 @@ export function initScene(container, preview) {
   const resize = () => { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); userCam.aspect = w / h; userCam.updateProjectionMatrix(); };
   new ResizeObserver(resize).observe(container); resize();
   setupPointer(container);
-  const loop = () => { stepAnim(); controls.update(); renderer.render(scene, userCam); requestAnimationFrame(loop); };
+  const loop = () => { stepAnim(); stepShadow(); controls.update(); renderer.render(scene, userCam); requestAnimationFrame(loop); };
   loop();
   setInterval(drawPreview, 250);
 }
@@ -521,15 +521,58 @@ function drop(c) {
 
 // Shadow mode (real.js): the 3D arm shows a real Niryo One's joints; programs cannot use the simulated robot.
 export function setShadow(on) {
-  robot.shadow = on;
+  robot.shadow = on; shadowBuf = []; shadowShown = null; shadowLastT = 0; shadowLate = []; shadowOffset = null;
   if (on) { robot.anim = null; robot.learning = false; if (robot.held) robot.held = null; }
   changed(on ? 'SHADOW: the 3D arm follows the real robot.' : 'Shadow stopped: the simulated robot is back.');
 }
-export function shadowJoints(j, gripperOpen) {
+// Shadow playback: joint readings arrive over Wi-Fi unevenly (bursts, then gaps), so drawing each one as it
+// arrives makes a smooth move look shaky. Each reading is placed at the time the ROBOT measured it (its ROS
+// timestamp, moved onto this computer's clock), and the arm is drawn a little behind (just longer than the
+// recent network delay variation, 40 to 400 ms), blending between the readings either side of that moment.
+// Only the drawing is delayed; programs read the robot directly.
+const SHADOW_TAU = 25;
+let shadowBuf = [], shadowShown = null, shadowLastT = 0, shadowLate = [], shadowOffset = null;
+export function shadowJoints(j, gripperOpen, stampMs) {
   if (!robot.shadow) return;
-  robot.joints = j.slice(0, 6);
+  const now = performance.now();
+  let t = now;
+  if (stampMs) {
+    // offset = smallest (arrival - stamp) seen recently: the robot clock moved onto this one, least delayed reading
+    const off = now - stampMs;
+    if (shadowOffset === null || off < shadowOffset || shadowLate.length === 0) shadowOffset = off;
+    t = stampMs + shadowOffset;
+    shadowLate.push({ at: now, late: now - t });
+    while (shadowLate.length && shadowLate[0].at < now - 3000) shadowLate.shift();
+    if (shadowLate.length > 20 && Math.min(...shadowLate.map(x => x.late)) > 30) {  // clocks drifted: start again
+      shadowOffset = null; shadowLate = []; shadowBuf = []; t = now;
+    }
+  } else {
+    const last = shadowBuf.length ? shadowBuf[shadowBuf.length - 1].t : null;
+    if (last !== null) { shadowLate.push({ at: now, late: now - last }); while (shadowLate[0].at < now - 3000) shadowLate.shift(); }
+  }
+  if (shadowBuf.length && t <= shadowBuf[shadowBuf.length - 1].t) t = shadowBuf[shadowBuf.length - 1].t + 0.1;
+  shadowBuf.push({ t, j: j.slice(0, 6) });
+  while (shadowBuf.length > 2 && shadowBuf[1].t < now - 2000) shadowBuf.shift();
   if (gripperOpen !== undefined && gripperOpen !== null) robot.open = gripperOpen ? OPEN : 0;
-  updateArm();
+  if (!shadowShown) { shadowShown = j.slice(0, 6); robot.joints = shadowShown.slice(); updateArm(); }
+}
+export function stepShadow() {
+  if (!robot.shadow || !shadowBuf.length) return;
+  const now = performance.now(), b = shadowBuf;
+  const late = shadowLate.length ? Math.max(...shadowLate.map(x => x.late)) : 0;
+  const td = now - Math.min(400, Math.max(40, 1.1 * late + 20));
+  let target;
+  if (td <= b[0].t) target = b[0].j;
+  else if (td >= b[b.length - 1].t) target = b[b.length - 1].j;
+  else {
+    let k = 1; while (b[k].t < td) k++;
+    const a = b[k - 1], c = b[k], f = (td - a.t) / Math.max(c.t - a.t, 0.1);
+    target = a.j.map((v, i) => v + (c.j[i] - v) * f);
+  }
+  const dt = Math.min(now - (shadowLastT || now), 100); shadowLastT = now;
+  const k = 1 - Math.exp(-dt / SHADOW_TAU);
+  shadowShown = shadowShown ? shadowShown.map((v, i) => v + (target[i] - v) * k) : target.slice();
+  robot.joints = shadowShown.slice(); updateArm();
 }
 // Control mode (real.js): the programs' robot commands go to a real Niryo One instead of the simulated one.
 let realControl = null;
