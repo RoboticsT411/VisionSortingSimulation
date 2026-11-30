@@ -8,7 +8,7 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261130-113209';
+import * as S from './scene.js?v=20261130-130208';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -167,7 +167,7 @@ function onRosMessage(m) {
 async function realCommand(cmd, a) {
   if (performance.now() - stoppedAt < 2000 && /move|gripper|shift|calibrate/.test(cmd)) return { ok: false, data: 'stopped' };
   switch (cmd) {
-    case 'connect': return { ok: true, data: null };                 // already connected (the shadow)
+    case 'connect': return { ok: true, data: 'the REAL robot ' + $('realip').value.trim() + ' (digital twin)' };   // already connected (the shadow)
     case 'quit': return { ok: true, data: null };
     case 'calibrate': {
       if (!hw.calibration_needed) return { ok: true, data: null };     // as the real server: only when needed

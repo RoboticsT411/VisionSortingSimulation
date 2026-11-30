@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-113209';
+import * as ARM from './arm.js?v=20261130-130208';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -593,7 +593,7 @@ export async function robotCommand(cmd, args) {
   if (cmd === 'connect') {
     if (robot.connected) return { ok: false, data: 'the robot is already connected to another program' };
     if (performance.now() < robot.heldUntil) return { ok: false, data: 'the robot still holds the connection of a program that was stopped without closing it' };
-    robot.connected = true; changed('Robot connected.'); return ok;
+    robot.connected = true; changed('Robot connected.'); return { ok: true, data: 'the 3D robot on this page (simulator)' };
   }
   if (cmd === 'quit') { robot.connected = false; return ok; }
   if (!robot.connected) return { ok: false, data: 'not connected' };

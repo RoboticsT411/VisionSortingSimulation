@@ -34,6 +34,7 @@ class PoseObject:
 class NiryoOneClient:
     def __init__(self, timeout=5):
         self.connected = False
+        self.target = None          # which robot the page connected (simulator only): the 3D robot or a real one
 
     def _cmd(self, cmd, *args):
         r = bb.request_json("robot", {"cmd": cmd, "args": [float(a) if isinstance(a, (int, float)) else a
@@ -43,6 +44,7 @@ class NiryoOneClient:
     def connect(self, ip):
         ok, data = self._cmd("connect", ip)
         if ok:
+            self.target = data if isinstance(data, str) else None
             print(f"Connected to server ({ip}) on port: 40001")
         else:
             print(f"Unable to connect to {ip}: {data}")
