@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261130-111849';
-import * as R from './real.js?v=20261130-111849';
-import * as UI from './ui.js?v=20261130-111849';
+import * as S from './scene.js?v=20261130-113209';
+import * as R from './real.js?v=20261130-113209';
+import * as UI from './ui.js?v=20261130-113209';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-111849').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-111849`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261130-111849');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-113209').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-113209`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261130-113209');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
