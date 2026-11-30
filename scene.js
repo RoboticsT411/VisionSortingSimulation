@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-132418';
+import * as ARM from './arm.js?v=20261130-133447';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)

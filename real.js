@@ -8,8 +8,8 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as F from './followers.js?v=20261130-132418';
-import * as S from './scene.js?v=20261130-132418';
+import * as F from './followers.js?v=20261130-133447';
+import * as S from './scene.js?v=20261130-133447';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -191,14 +191,7 @@ async function masterCommand(cmd, a) {
     case 'quit': return { ok: true, data: null };
     case 'calibrate': {
       if (!hw.calibration_needed) return { ok: true, data: null };     // as the real server: only when needed
-      const r = await callService(SRV.calibrate, { value: Math.round(a[0]) || 1 });
-      if (!r.ok) return r;
-      const t0 = performance.now();
-      while (performance.now() - t0 < 120000) {
-        await new Promise(z => setTimeout(z, 500));
-        if (!hw.calibration_in_progress && !hw.calibration_needed && performance.now() - t0 > 3000) return { ok: true, data: null };
-      }
-      return { ok: false, data: 'calibration did not finish' };
+      return calibrateMaster();
     }
     case 'change_tool': return callService(SRV.tool, { value: Math.round(a[0]) });
     case 'set_arm_max_velocity': return callService(SRV.speed, { value: Math.round(a[0]) });
@@ -231,17 +224,81 @@ export async function calibrateReal() {
     `Cancel = not now (press Calibrate robot later).`)) { say(`SHADOW of ${ip}: ${describe()}`, 'bad'); return; }
   calibrating = true; $('calbtn').hidden = true;
   say(`CALIBRATING ${ip}: the real robot is moving. Keep at least 30 cm away.`, 'bad');
-  const r = await callService(SRV.calibrate, { value: 1 }, 15000);      // 1 = automatic calibration
-  if (!r.ok) { calibrating = false; $('calbtn').hidden = !hw.calibration_needed; say(`Calibration not started: ${r.data}. Ask the technician.`, 'bad'); return; }
-  const t0 = performance.now();
-  while (ws && performance.now() - t0 < 120000) {
-    await new Promise(z => setTimeout(z, 500));
-    if (!hw.calibration_in_progress && !hw.calibration_needed && performance.now() - t0 > 3000) break;
-  }
+  const r = await calibrateMaster();
+  if (!r.ok && hw.calibration_needed) { calibrating = false; $('calbtn').hidden = !hw.calibration_needed; say(`Calibration of ${ip} did not finish: ${r.data}. Check the robot (LED, power) and try again, or ask the technician.`, 'bad'); return; }
   calibrating = false;
   if (!ws) return;
   if (hw.calibration_needed) { $('calbtn').hidden = false; say(`Calibration of ${ip} did not finish: check the robot (LED, power) and try again, or ask the technician.`, 'bad'); }
   else say(`${ip} calibrated: the 3D arm now follows the real arm.`, 'ok');
+}
+
+// Connect the given robots (keeping those already connected), offer to calibrate those that need it.
+// Returns the robots left out, as "IP (reason)". alsoState keeps each robot's state for the line under Also move.
+let alsoState = {};
+async function joinFollowers(ips) {
+  const left = [];
+  if (!ips.length) { showAlso(); return left; }
+  say(`Connecting to the other robots: ${ips.join(', ')}...`);
+  for (const ip of ips) alsoState[ip] = 'connecting...';
+  showAlso();
+  const { connected, unreachable } = await F.addFollowers(ips);
+  for (const ip of unreachable) { alsoState[ip] = 'no answer'; left.push(`${ip} (no answer)`); }
+  for (const r of connected.filter(r => !r.hw)) { alsoState[r.ip] = 'no status'; left.push(`${r.ip} (no status)`); F.dropFollower(r); }
+  const uncal = connected.filter(r => r.hw && r.hw.calibration_needed && F.followers.includes(r));
+  if (uncal.length) {
+    if (confirm(`These robots are NOT calibrated: ${uncal.map(r => r.ip).join(', ')}.\n\nCalibrate them now? They move: axes 1, 2 and 3 ` +
+        `to their limits and back (about 30 s).\n- Clear the space around them and keep at least 30 cm away.\n\nCancel = leave them out.`)) {
+      for (const r of uncal) alsoState[r.ip] = 'calibrating...';
+      showAlso();
+      say(`CALIBRATING ${uncal.map(r => r.ip).join(', ')}: keep at least 30 cm away.`, 'bad');
+      const res = await Promise.all(uncal.map(r => r.calibrateWait()));
+      uncal.forEach((r, i) => { if (!res[i].ok) { alsoState[r.ip] = 'calibration failed'; left.push(`${r.ip} (calibration: ${res[i].data})`); F.dropFollower(r); } });
+    } else uncal.forEach(r => { alsoState[r.ip] = 'not calibrated, left out'; left.push(`${r.ip} (not calibrated)`); F.dropFollower(r); });
+  }
+  for (const r of F.followers) alsoState[r.ip] = 'connected';
+  showAlso();
+  return left;
+}
+function showAlso() {
+  const el = $('alsostatus'), ips = Object.keys(alsoState);
+  if (!el) return;
+  if (!ips.length) { el.textContent = ''; return; }
+  el.innerHTML = 'Other robots: ' + ips.map(ip => {
+    const st = alsoState[ip], good = st === 'connected';
+    return `<span class="${good ? 'ok' : 'bad'}">${ip.split('.').pop()} ${st}</span>`;
+  }).join(' · ');
+}
+// Ticking or unticking a robot under Also move while the digital twin is on
+async function alsoChanged() {
+  if (!control) return;
+  const master = $('realip').value.trim(), want = alsoMove().filter(ip => ip !== master);
+  const gone = F.followers.filter(r => !want.includes(r.ip)).map(r => r.ip);
+  F.removeFollowers(want);
+  for (const ip of Object.keys(alsoState)) if (!want.includes(ip)) delete alsoState[ip];
+  const add = want.filter(ip => !F.followers.some(r => r.ip === ip) && alsoState[ip] !== 'connecting...' && alsoState[ip] !== 'calibrating...');
+  if (add.length) {
+    if (!confirm(`DIGITAL TWIN: also move ${add.join(', ')}?\n\nFrom the next command, these robots do what the program does.\n- Keep at least 30 cm away from every robot.\n- Close any other program connected to them (PyCharm, Niryo Studio).`)) {
+      for (const ip of add) { alsoState[ip] = 'not added'; const c = document.querySelector(`#alsoboxes input[value="${ip}"]`); if (c) c.checked = false; }
+      saveAlso(); showAlso(); return;
+    }
+    const left = await joinFollowers(add);
+    if (left.length) say('Left out: ' + left.join(', '), 'bad');
+  }
+  showMode(); showAlso();
+  if (gone.length) say(`No longer moved: ${gone.join(', ')}.`);
+}
+
+// The robot may answer the calibration request only when it has finished, so its status decides (up to 2 minutes).
+async function calibrateMaster() {
+  let answer = null;
+  callService(SRV.calibrate, { value: 1 }, 120000).then(r => { answer = r; });     // 1 = automatic calibration
+  const t0 = performance.now();
+  while (ws && performance.now() - t0 < 120000) {
+    await new Promise(z => setTimeout(z, 500));
+    if (answer && !answer.ok && !hw.calibration_in_progress) return answer;
+    if (!hw.calibration_in_progress && !hw.calibration_needed && performance.now() - t0 > 2000) return { ok: true, data: null };
+  }
+  return { ok: false, data: ws ? 'calibration did not finish in 2 minutes' : 'connection closed' };
 }
 
 async function startControl() {
@@ -255,27 +312,13 @@ async function startControl() {
     .concat([ACTION + '/goal', ACTION + '/result'].filter(n => !lastList.topics.includes(n)));
   if (missing.length) { say('Control is not possible: the robot does not have ' + missing.join(', ') + '. Send this message to the technician.', 'bad'); return false; }
   // the other robots ("Also move")
-  const master = $('realip').value.trim(), others = alsoMove().filter(ip => ip !== master);
-  let left = [];
-  if (others.length) {
-    say(`Connecting to the other robots: ${others.join(', ')}...`);
-    const { connected, unreachable } = await F.connectFollowers(others);
-    left = unreachable.map(ip => `${ip} (no answer)`);
-    for (const r of connected.filter(r => !r.hw)) { left.push(`${r.ip} (no status)`); F.dropFollower(r); }
-    const uncal = F.followers.filter(r => r.hw.calibration_needed);
-    if (uncal.length) {
-      if (confirm(`These robots are NOT calibrated: ${uncal.map(r => r.ip).join(', ')}.\n\nCalibrate them now? They move: axes 1, 2 and 3 ` +
-          `to their limits and back (about 30 s).\n- Clear the space around them and keep at least 30 cm away.\n\nCancel = leave them out.`)) {
-        say(`CALIBRATING ${uncal.map(r => r.ip).join(', ')}: keep at least 30 cm away.`, 'bad');
-        const res = await Promise.all(uncal.map(r => r.calibrateWait()));
-        uncal.forEach((r, i) => { if (!res[i].ok) { left.push(`${r.ip} (calibration: ${res[i].data})`); F.dropFollower(r); } });
-      } else uncal.forEach(r => { left.push(`${r.ip} (not calibrated)`); F.dropFollower(r); });
-    }
-  }
+  const master = $('realip').value.trim();
+  F.closeFollowers(); alsoState = {};
+  const left = await joinFollowers(alsoMove().filter(ip => ip !== master));
   const names = [master].concat(F.followers.map(r => r.ip));
   if (!confirm(`DIGITAL TWIN: control the REAL robot${names.length > 1 ? 's' : ''} ${names.join(', ')}?\n\nThe programs you run on this page will move ${names.length > 1 ? 'them' : 'it'}.\n` +
     (left.length ? `Left out: ${left.join(', ')}.\n` : '') +
-    (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) { F.closeFollowers(); return false; }
+    (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) { F.closeFollowers(); alsoState = {}; showAlso(); return false; }
   rb({ op: 'advertise', topic: ACTION + '/goal', type: 'niryo_one_msgs/RobotMoveActionGoal' });
   rb({ op: 'advertise', topic: ACTION + '/cancel', type: 'actionlib_msgs/GoalID' });
   subscribe(ACTION + '/result', 'niryo_one_msgs/RobotMoveActionResult', 0);
@@ -287,7 +330,7 @@ async function startControl() {
 }
 function stopControl(quiet) {
   if (!control) return;
-  stopRealMotion(); control = false; F.closeFollowers(); S.setRealControl(null); showMode();
+  stopRealMotion(); control = false; F.closeFollowers(); alsoState = {}; showAlso(); S.setRealControl(null); showMode();
   for (const f of Object.values(goals)) f({ ok: false, data: 'control stopped' }); goals = {};
   if (!quiet) say('Digital twin stopped: the programs use the simulated robot again (the shadow still shows the real arm).');
 }
@@ -385,7 +428,7 @@ export function cameraGet(prop) {
 
 // ---------------------------------------------------------------- page controls
 // "Also move": lab robots ticked, plus any IPs typed, remembered in this browser
-function alsoMove() {
+function alsoMove() {   // the shadow robot itself is never in this list
   const ticked = [...document.querySelectorAll('#alsomove input[type=checkbox]:checked')].map(c => c.value);
   const typed = ($('alsoips').value.match(/\d{1,3}(\.\d{1,3}){3}/g) || []);
   return [...new Set(ticked.concat(typed))];
@@ -400,7 +443,7 @@ function initAlso() {
     box.appendChild(l);
   }
   $('alsoips').value = saved.typed || '';
-  box.onchange = saveAlso; $('alsoips').onchange = saveAlso;
+  box.onchange = () => { saveAlso(); alsoChanged(); }; $('alsoips').onchange = () => { saveAlso(); alsoChanged(); };
 }
 
 export function initReal() {

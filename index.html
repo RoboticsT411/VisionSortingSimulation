@@ -83,6 +83,7 @@
   #dockbar .grip { flex: 1; text-align: center; color: #7f8ea3; letter-spacing: 2px; }
   #termdock { display: flex; flex-direction: column; min-height: 0; height: 220px; }
   #termdock.hidden { display: none; }
+  #alsostatus { font-size: 12px; } #alsostatus .ok { color: #116329; } #alsostatus .bad { color: #b42318; font-weight: 600; }
   #realstatus { font-size: 12px; color: #444; } #realstatus.ok { color: #116329; } #realstatus.bad { color: #b42318; font-weight: 600; }
   #realip { width: 110px; font: inherit; padding: 2px 4px; }
   #previewbox span { position: absolute; left: 4px; top: 2px; color: #fff; font-size: 11px; text-shadow: 0 0 3px #000; }
@@ -222,7 +223,8 @@
           <span class="hint">Programs on this page then move the REAL robot (needs the shadow on and a calibrated robot). Stop cancels the move.</span></div>
         <div class="row" id="alsomove" title="Other robots that do what the program does, in step with the shadow robot (Repeat, Camera Tracking; Follow Mode in OPEN-DAY copies the shadow robot)">Also move <span id="alsoboxes"></span>
           <input id="alsoips" placeholder="other IPs" style="width:120px" title="More IP addresses, separated by commas">
-          <span class="hint">Tick before the digital twin: these robots then copy the program too.</span></div>
+          <span class="hint">These robots do what the program does too (ticking one while the digital twin is on adds it).</span></div>
+        <div class="row"><span id="alsostatus"></span></div>
         <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
           <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
           <span class="hint">Plug the station's USB camera into this computer to use it in the programs.</span></div>
@@ -302,6 +304,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-132418"></script>
+<script type="module" src="app.js?v=20261130-133447"></script>
 </body>
 </html>

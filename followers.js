@@ -80,15 +80,18 @@ class Robot {
   cancel() { this.stoppedAt = performance.now(); this.rb({ op: 'publish', topic: ACTION + '/cancel', msg: { id: '', stamp: { secs: 0, nsecs: 0 } } }); }
 
   async calibrateWait() {
+    // The robot may answer the calibration request only when it has finished (about 30 s), so the answer is not
+    // waited for: the robot's own status (calibrating, then calibrated) decides. Up to 2 minutes.
     if (!this.hw || !this.hw.calibration_needed) return { ok: true, data: null };
-    const r = await this.call(SRV.calibrate, { value: 1 }, 15000);
-    if (!r.ok) return r;
+    let answer = null;
+    this.call(SRV.calibrate, { value: 1 }, 120000).then(r => { answer = r; });
     const t0 = performance.now();
     while (this.ws && performance.now() - t0 < 120000) {
       await wait(500);
-      if (this.hw && !this.hw.calibration_in_progress && !this.hw.calibration_needed && performance.now() - t0 > 3000) return { ok: true, data: null };
+      if (answer && !answer.ok && !(this.hw && this.hw.calibration_in_progress) && answer.data !== 'not connected') return answer;
+      if (this.hw && !this.hw.calibration_in_progress && !this.hw.calibration_needed && performance.now() - t0 > 2000) return { ok: true, data: null };
     }
-    return { ok: false, data: 'calibration did not finish' };
+    return { ok: false, data: this.ws ? 'calibration did not finish in 2 minutes' : 'connection closed' };
   }
 
   async command(cmd, a) {
@@ -126,6 +129,17 @@ export async function connectFollowers(ips) {
   followers = connected;
   return { connected, unreachable };
 }
+// Connect more robots, keeping those already connected.
+export async function addFollowers(ips) {
+  const have = new Set(followers.map(r => r.ip)), robots = ips.filter(ip => !have.has(ip)).map(ip => new Robot(ip));
+  const ok = await Promise.all(robots.map(r => r.open()));
+  const connected = robots.filter((r, i) => ok[i]), unreachable = robots.filter((r, i) => !ok[i]).map(r => r.ip);
+  const t0 = performance.now();
+  while (connected.some(r => !r.hw) && performance.now() - t0 < 3000) await wait(100);
+  followers = followers.concat(connected);
+  return { connected, unreachable };
+}
+export function removeFollowers(keepIps) { for (const r of followers.filter(r => !keepIps.includes(r.ip))) dropFollower(r); }
 export function dropFollower(r) { r.close(); followers = followers.filter(x => x !== r); }
 export function closeFollowers() { for (const r of followers) r.close(); followers = []; }
 export function cancelFollowers() { for (const r of followers) r.cancel(); }
