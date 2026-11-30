@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261130-101537';
-import * as R from './real.js?v=20261130-101537';
-import * as UI from './ui.js?v=20261130-101537';
+import * as S from './scene.js?v=20261130-103238';
+import * as R from './real.js?v=20261130-103238';
+import * as UI from './ui.js?v=20261130-103238';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -51,8 +51,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-101537').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-101537`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261130-101537');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261130-103238').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261130-103238`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261130-103238');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -288,13 +288,31 @@ $('download').onclick = async () => {
   const zip = window.fflate.zipSync(files, { level: 6 });
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip])); a.download = 'my_robot_files.zip'; a.click();
 };
+// Upload zip / Upload folder: files keep their folders; a file with the same path is replaced.
+// A project made with "Download project" (my_robot_files/...) goes back where it was.
+const SKIP = /(^|\/)(\.venv|venv|env|__pycache__|\.idea|\.git|\.vscode|node_modules|__MACOSX)\//;
+async function uploadFiles(entries) {     // entries: [path, Uint8Array or File]
+  entries = entries.filter(([p]) => p && !p.endsWith('/') && !SKIP.test('/' + p) && !/(^|\/)\.DS_Store$/.test(p));
+  if (!entries.length) { out('\nNothing to upload (empty, or only skipped folders).\n', 'meta'); return; }
+  const strip = entries.every(([p]) => p.startsWith('my_robot_files/') || p.startsWith('vision_sorting/'));
+  let n = 0;
+  for (const [p, d] of entries) {
+    const data = d instanceof Uint8Array ? d : new Uint8Array(await d.arrayBuffer());
+    await workerCall({ type: 'writeFile', path: strip ? p.replace(/^[^/]+\//, '') : p, data }); n++;
+  }
+  const top = [...new Set(entries.map(([p]) => (strip ? p.replace(/^[^/]+\//, '') : p).split('/')[0]))];
+  out(`\nUploaded ${n} files (${top.length > 4 ? top.length + ' folders and files' : top.join(', ')}).\n`, 'meta'); refreshFiles();
+}
+$('uploadzipbtn').onclick = () => $('upload').click();
+$('uploaddirbtn').onclick = () => $('uploaddir').click();
 $('upload').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; const files = window.fflate.unzipSync(new Uint8Array(await f.arrayBuffer()));
-  // A zip made with "Download" (my_robot_files/...) goes back where it was; any other zip keeps its folders
-  const names = Object.keys(files).filter(p => !p.endsWith('/') && !p.startsWith('__MACOSX/'));
-  const strip = names.length && names.every(p => p.startsWith('my_robot_files/') || p.startsWith('vision_sorting/'));
-  for (const p of names) { const rel = strip ? p.replace(/^[^/]+\//, '') : p; await workerCall({ type: 'writeFile', path: rel, data: files[p] }); }
-  out(`\nUploaded ${Object.keys(files).length} files.\n`, 'meta'); refreshFiles();
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let files; try { files = window.fflate.unzipSync(new Uint8Array(await f.arrayBuffer())); } catch (err) { out(`\nNot a zip file: ${f.name}\n`, 'err'); return; }
+  await uploadFiles(Object.entries(files));
+};
+$('uploaddir').onchange = async e => {
+  const list = [...e.target.files]; e.target.value = '';
+  await uploadFiles(list.map(f => [f.webkitRelativePath || f.name, f]));
 };
 $('resetcode').onclick = async () => {
   if (running || !confirm('Put back the original program files? Your edits to .py files are lost; your data, model and results stay.')) return;

@@ -239,7 +239,7 @@
       <div id="termdock"></div>
       <div id="edithead" style="border-top:1px solid var(--line)">
         <button id="download">Download project (.zip)</button>
-        <label>Upload .zip <input type="file" id="upload" accept=".zip"></label>
+        <button id="uploadzipbtn" title="Load a .zip: a project you downloaded, or any zip (its folders are kept)">Upload zip</button><input type="file" id="upload" accept=".zip" hidden><button id="uploaddirbtn" title="Load a whole folder with its subfolders (.venv, __pycache__, .idea and .git are skipped)">Upload folder</button><input type="file" id="uploaddir" webkitdirectory multiple hidden>
         <button id="resetcode">Put back the original program files</button>
       </div>
     </div>
@@ -255,7 +255,7 @@
       </ol>
       <h3>Editing your code</h3>
       <p>Opening a program in <b>Files and editor</b> selects it for <b>Run</b> (programs that run on their own: the steps, <code>main.py</code>, files with <code>if __name__ == "__main__":</code>). The terminal is shown under the editor: drag its bar to resize it, or hide it.</p>
-      <p>Open <b>Files and editor</b>, choose a file, edit it and press Ctrl+S. <b>+ File</b> and <b>+ Folder</b> create new ones in the selected folder (type a path such as <code>LAB-5/main.py</code> to make the folder too); <b>Rename</b> also moves, or drag a file or folder onto another folder (onto the empty space below the list for the top level); <b>Delete</b> removes the selected file or folder. A new <code>.py</code> file appears in the Run list. Your files, dataset, model and results are kept <b>in this browser only</b>: nobody else sees them, and what you add, move or delete does not change anyone else's copy. Another browser or PC starts with fresh files, and clearing the browser's site data deletes yours, so use <b>Download project</b> to keep a copy or move it to a lab PC, and <b>Upload .zip</b> to bring it back. The vision sorting project is in the <code>AI-VISION-SORTING</code> folder and the labs in <code>LAB-1</code> to <code>LAB-4</code>; files you delete or move stay that way, and <b>Put back the original program files</b> brings back every original file.</p>
+      <p>Open <b>Files and editor</b>, choose a file, edit it and press Ctrl+S. <b>+ File</b> and <b>+ Folder</b> create new ones in the selected folder (type a path such as <code>LAB-5/main.py</code> to make the folder too); <b>Rename</b> also moves, or drag a file or folder onto another folder (onto the empty space below the list for the top level); <b>Delete</b> removes the selected file or folder. A new <code>.py</code> file appears in the Run list. Your files, dataset, model and results are kept <b>in this browser only</b>: nobody else sees them, and what you add, move or delete does not change anyone else's copy. Another browser or PC starts with fresh files, and clearing the browser's site data deletes yours, so use <b>Download project</b> to keep a copy or move it to a lab PC, and <b>Upload zip</b> to bring it back. <b>Upload zip</b> and <b>Upload folder</b> also load any other project with all its folders (a file with the same name is replaced; <code>.venv</code>, <code>__pycache__</code>, <code>.idea</code> and <code>.git</code> are skipped). The vision sorting project is in the <code>AI-VISION-SORTING</code> folder and the labs in <code>LAB-1</code> to <code>LAB-4</code>; files you delete or move stay that way, and <b>Put back the original program files</b> brings back every original file.</p>
       <h3>The station</h3>
       <ul>
         <li>Drag the view to turn it, right-drag to pan, wheel to zoom.</li>
@@ -288,6 +288,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-101537"></script>
+<script type="module" src="app.js?v=20261130-103238"></script>
 </body>
 </html>
