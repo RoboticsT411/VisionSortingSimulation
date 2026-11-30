@@ -12,7 +12,7 @@ RULES = {
                (r"new Worker\('worker\.js(\?v=[^']*)?'", f"new Worker('worker.js?v={V}'"),
                (r"fetch\('py/bundle\.json(\?v=[^']*)?'\)", f"fetch('py/bundle.json?v={V}')"),
                (r"fetch\(`project/\$\{PACKAGE\}\.json(\?v=[^`]*)?`\)", f"fetch(`project/${{PACKAGE}}.json?v={V}`)")],
-    "real.js": [(r"from '\./scene\.js(\?v=[^']*)?'", f"from './scene.js?v={V}'")],
+    "real.js": [(r"from '\./(scene|followers)\.js(\?v=[^']*)?'", lambda m: f"from './{m.group(1)}.js?v={V}'")],
     "ui.js": [(r"from '\./scene\.js(\?v=[^']*)?'", f"from './scene.js?v={V}'")],
     "scene.js": [(r"from '\./arm\.js(\?v=[^']*)?'", f"from './arm.js?v={V}'")],
 }

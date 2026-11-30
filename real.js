@@ -8,7 +8,8 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261130-130208';
+import * as F from './followers.js?v=20261130-132418';
+import * as S from './scene.js?v=20261130-132418';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -17,7 +18,8 @@ function showMode() {
   const b = $('modebadge'), v = $('view'), ip = $('realip').value.trim();
   const mode = control ? 'twin' : (ws ? 'shadow' : 'sim');
   b.className = mode; v.classList.toggle('shadowmode', mode === 'shadow'); v.classList.toggle('realctl', mode === 'twin');
-  b.innerHTML = mode === 'twin' ? `<b>DIGITAL TWIN</b> · programs move the REAL robot ${ip}`
+  const n = F.followers.length;
+  b.innerHTML = mode === 'twin' ? `<b>DIGITAL TWIN</b> · programs move the REAL robot ${ip}` + (n ? ` + ${n} other robot${n > 1 ? 's' : ''}` : '')
     : mode === 'shadow' ? `<b>SHADOW</b> · showing the real robot ${ip} · read only`
     : '<b>SIMULATION</b> · programs move the 3D robot';
 }
@@ -81,7 +83,7 @@ export function startShadow() {
       const st = m.msg.header && m.msg.header.stamp, stampMs = st && st.secs ? st.secs * 1000 + (st.nsecs || 0) / 1e6 : 0;
       S.shadowJoints(j, undefined, stampMs); lastJoints = j;
       lastMsg = performance.now();
-      say((control ? `DIGITAL TWIN of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
+      say((control ? `DIGITAL TWIN of ${ip}${F.followers.length ? ' + ' + F.followers.length + ' other' : ''} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
           `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || calibrating || control ? 'bad' : 'ok');
     } else if (m.topic === '/niryo_one/hardware_status') {
       hw = m.msg || {};
@@ -145,7 +147,8 @@ export function stopRealMotion() {
   if (!control) return;
   stoppedAt = performance.now();         // moves asked for in the next 2 s (while the program stops) are refused
   rb({ op: 'publish', topic: ACTION + '/cancel', msg: { id: '', stamp: { secs: 0, nsecs: 0 } } });   // empty id = cancel every goal
-  say('STOP sent: the real robot cancels its move.', 'bad');
+  F.cancelFollowers();
+  say('STOP sent: the real robot' + (F.followers.length ? 's cancel their moves.' : ' cancels its move.'), 'bad');
 }
 function onRosMessage(m) {
   if (m.op === 'service_response' && pending[m.id]) {
@@ -165,9 +168,26 @@ function onRosMessage(m) {
 }
 
 async function realCommand(cmd, a) {
+  // followers:<cmd> -> the other robots only; master:<cmd> -> the shadow robot only; shared commands -> all of them
+  if (cmd === 'followers:list') return { ok: true, data: F.followers.map(r => r.ip) };
+  if (cmd.startsWith('followers:')) {
+    if (!F.followers.length) return { ok: false, data: 'no other robots: tick them under "Also move" (Real robot and camera) before the digital twin' };
+    const bad = await F.toFollowers(cmd.slice(10), a);
+    return bad.length ? { ok: false, data: bad.join('; ') } : { ok: true, data: null };
+  }
+  if (cmd.startsWith('master:')) return masterCommand(cmd.slice(7), a);
+  if (F.followers.length && F.SHARED.has(cmd)) {
+    const [r, bad] = await Promise.all([masterCommand(cmd, a), F.toFollowers(cmd, a)]);
+    if (bad.length) say('Other robots: ' + bad.join('; '), 'bad');
+    return r;
+  }
+  return masterCommand(cmd, a);
+}
+async function masterCommand(cmd, a) {
   if (performance.now() - stoppedAt < 2000 && /move|gripper|shift|calibrate/.test(cmd)) return { ok: false, data: 'stopped' };
   switch (cmd) {
-    case 'connect': return { ok: true, data: 'the REAL robot ' + $('realip').value.trim() + ' (digital twin)' };   // already connected (the shadow)
+    case 'connect': return { ok: true, data: 'the REAL robot ' + $('realip').value.trim() + ' (digital twin)' +
+      (F.followers.length ? ' + other robots ' + F.followers.map(r => r.ip).join(', ') : '') };   // already connected (the shadow)
     case 'quit': return { ok: true, data: null };
     case 'calibrate': {
       if (!hw.calibration_needed) return { ok: true, data: null };     // as the real server: only when needed
@@ -234,19 +254,40 @@ async function startControl() {
   const missing = !listed ? [] : Object.values(SRV).filter(n => !lastList.services.includes(n))
     .concat([ACTION + '/goal', ACTION + '/result'].filter(n => !lastList.topics.includes(n)));
   if (missing.length) { say('Control is not possible: the robot does not have ' + missing.join(', ') + '. Send this message to the technician.', 'bad'); return false; }
-  if (!confirm(`DIGITAL TWIN: control the REAL robot at ${$('realip').value.trim()}?\n\nThe programs you run on this page will move it.\n` +
-    (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) return false;
+  // the other robots ("Also move")
+  const master = $('realip').value.trim(), others = alsoMove().filter(ip => ip !== master);
+  let left = [];
+  if (others.length) {
+    say(`Connecting to the other robots: ${others.join(', ')}...`);
+    const { connected, unreachable } = await F.connectFollowers(others);
+    left = unreachable.map(ip => `${ip} (no answer)`);
+    for (const r of connected.filter(r => !r.hw)) { left.push(`${r.ip} (no status)`); F.dropFollower(r); }
+    const uncal = F.followers.filter(r => r.hw.calibration_needed);
+    if (uncal.length) {
+      if (confirm(`These robots are NOT calibrated: ${uncal.map(r => r.ip).join(', ')}.\n\nCalibrate them now? They move: axes 1, 2 and 3 ` +
+          `to their limits and back (about 30 s).\n- Clear the space around them and keep at least 30 cm away.\n\nCancel = leave them out.`)) {
+        say(`CALIBRATING ${uncal.map(r => r.ip).join(', ')}: keep at least 30 cm away.`, 'bad');
+        const res = await Promise.all(uncal.map(r => r.calibrateWait()));
+        uncal.forEach((r, i) => { if (!res[i].ok) { left.push(`${r.ip} (calibration: ${res[i].data})`); F.dropFollower(r); } });
+      } else uncal.forEach(r => { left.push(`${r.ip} (not calibrated)`); F.dropFollower(r); });
+    }
+  }
+  const names = [master].concat(F.followers.map(r => r.ip));
+  if (!confirm(`DIGITAL TWIN: control the REAL robot${names.length > 1 ? 's' : ''} ${names.join(', ')}?\n\nThe programs you run on this page will move ${names.length > 1 ? 'them' : 'it'}.\n` +
+    (left.length ? `Left out: ${left.join(', ')}.\n` : '') +
+    (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) { F.closeFollowers(); return false; }
   rb({ op: 'advertise', topic: ACTION + '/goal', type: 'niryo_one_msgs/RobotMoveActionGoal' });
   rb({ op: 'advertise', topic: ACTION + '/cancel', type: 'actionlib_msgs/GoalID' });
   subscribe(ACTION + '/result', 'niryo_one_msgs/RobotMoveActionResult', 0);
   subscribe('/niryo_one/robot_state', 'niryo_one_msgs/RobotState', 100);
   control = true; S.setRealControl(realCommand); showMode();
-  say(`DIGITAL TWIN of ${$('realip').value.trim()}: the programs on this page move the real robot. Keep at least 30 cm away. Stop = cancel the move.`, 'bad');
+  say(`DIGITAL TWIN of ${names.join(', ')}: the programs on this page move the real robot${names.length > 1 ? 's' : ''}. Keep at least 30 cm away. Stop = cancel the move.` +
+      (left.length ? ` Left out: ${left.join(', ')}.` : ''), 'bad');
   return true;
 }
 function stopControl(quiet) {
   if (!control) return;
-  stopRealMotion(); control = false; S.setRealControl(null); showMode();
+  stopRealMotion(); control = false; F.closeFollowers(); S.setRealControl(null); showMode();
   for (const f of Object.values(goals)) f({ ok: false, data: 'control stopped' }); goals = {};
   if (!quiet) say('Digital twin stopped: the programs use the simulated robot again (the shadow still shows the real arm).');
 }
@@ -343,7 +384,27 @@ export function cameraGet(prop) {
 }
 
 // ---------------------------------------------------------------- page controls
+// "Also move": lab robots ticked, plus any IPs typed, remembered in this browser
+function alsoMove() {
+  const ticked = [...document.querySelectorAll('#alsomove input[type=checkbox]:checked')].map(c => c.value);
+  const typed = ($('alsoips').value.match(/\d{1,3}(\.\d{1,3}){3}/g) || []);
+  return [...new Set(ticked.concat(typed))];
+}
+function saveAlso() { try { localStorage.setItem('sim_also', JSON.stringify({ ticked: [...document.querySelectorAll('#alsomove input[type=checkbox]:checked')].map(c => c.value), typed: $('alsoips').value })); } catch (e) {} }
+function initAlso() {
+  let saved = { ticked: [], typed: '' }; try { saved = JSON.parse(localStorage.getItem('sim_also') || 'null') || saved; } catch (e) {}
+  const box = $('alsoboxes');
+  for (const ip of F.LAB_ROBOTS) {
+    const l = document.createElement('label'); l.title = 'Also move ' + ip + ' in DIGITAL TWIN mode';
+    l.innerHTML = `<input type="checkbox" value="${ip}"${saved.ticked.includes(ip) ? ' checked' : ''}> ${ip.split('.').pop()}`;
+    box.appendChild(l);
+  }
+  $('alsoips').value = saved.typed || '';
+  box.onchange = saveAlso; $('alsoips').onchange = saveAlso;
+}
+
 export function initReal() {
+  initAlso();
   $('shadowbtn').onclick = () => (S.robot.shadow || ws) ? stopShadow() : startShadow();
   $('calbtn').onclick = () => calibrateReal();
   $('realctl').onchange = async () => {

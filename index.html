@@ -220,6 +220,9 @@
           <span class="hint">Shadow: the 3D arm follows the real arm. The page only reads the robot; it moves it only to calibrate, after you say yes.</span></div>
         <div class="row"><label title="Off: programs on this page use the simulated robot. On: they move the real robot (asks first)."><input type="checkbox" id="realctl"> <b>Digital twin: control the real robot</b></label>
           <span class="hint">Programs on this page then move the REAL robot (needs the shadow on and a calibrated robot). Stop cancels the move.</span></div>
+        <div class="row" id="alsomove" title="Other robots that do what the program does, in step with the shadow robot (Repeat, Camera Tracking; Follow Mode in OPEN-DAY copies the shadow robot)">Also move <span id="alsoboxes"></span>
+          <input id="alsoips" placeholder="other IPs" style="width:120px" title="More IP addresses, separated by commas">
+          <span class="hint">Tick before the digital twin: these robots then copy the program too.</span></div>
         <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
           <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
           <span class="hint">Plug the station's USB camera into this computer to use it in the programs.</span></div>
@@ -283,6 +286,7 @@
         <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, type your robot's IP address and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot. If the robot is not calibrated, the page asks whether to calibrate it (the robot moves for about 30 s); <b>Calibrate robot</b> asks again. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
         <li>If the robot is not calibrated, the 3D arm does not match the real one: the page says so.</li>
         <li>Three modes, shown at the top of the 3D view: <b>SIMULATION</b> (grey: programs move the 3D robot), <b>SHADOW</b> (blue frame: the 3D arm shows the real robot; programs on this page are blocked) and <b>DIGITAL TWIN</b> (red frame: programs move the real robot).</li>
+        <li><b>Also move</b> (tick before the digital twin): other robots, by IP, that do the same moves at the same time as the shadow robot (calibrated first if needed, after you say yes). In <code>OPEN-DAY</code>, Follow Mode makes them copy the shadow robot moved by hand.</li>
         <li><b>Digital twin: control the real robot</b> (with the shadow on): after a confirmation, the programs you run on this page move the real robot instead of the simulated one, and the 3D arm shows the real arm. Keep at least 30 cm away; close any other program connected to the robot; <b>Stop</b> cancels the robot's move; the power switch is the emergency stop. Untick it, or stop the shadow, to go back to the simulated robot.</li>
         <li><b>Camera</b>: plug the station's USB camera into this computer, press <b>Find USB cameras</b> (allow the camera), and choose it. The programs and the preview then use the real camera.</li>
       </ul>
@@ -298,6 +302,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-130208"></script>
+<script type="module" src="app.js?v=20261130-132418"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-130208';
+import * as ARM from './arm.js?v=20261130-132418';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -588,6 +588,9 @@ export async function robotCommand(cmd, args) {
     if (r.ok && cmd === 'set_learning_mode') robot.learning = !!args[0];
     return r;
   }
+  if (cmd === 'followers:list') return { ok: true, data: [] };
+  if (cmd.startsWith('followers:')) return { ok: false, data: 'no other robots: they need the DIGITAL TWIN with robots ticked under "Also move" (Real robot and camera)' };
+  if (cmd.startsWith('master:')) cmd = cmd.slice(7);
   if (robot.shadow && cmd === 'connect')
     return { ok: false, data: 'the page is in SHADOW mode (the 3D arm shows a real robot). Press Stop shadow under "Real robot and camera" to use the simulated robot.' };
   if (cmd === 'connect') {
