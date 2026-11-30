@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-110049';
+import * as ARM from './arm.js?v=20261130-110526';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -229,7 +229,7 @@ function benchLabel(z) {
   img.src = new URL('./img/lsbu_logo.png', import.meta.url).href;
   const w = 0.34, label = new THREE.Mesh(new THREE.PlaneGeometry(w, w * H / W),
     new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false }));
-  label.position.set(-0.22, -0.28, z + 0.0003); label.rotation.z = 53 * Math.PI / 180;   // top left of the bench, level in the starting view
+  label.position.set(-0.36, -0.29, z + 0.0003); label.rotation.z = Math.PI / 2;   // top left of the bench, square to its edges (reads along y)
   label.receiveShadow = true; label.layers.set(1); scene.add(label);
 }
 export function resetView() {
