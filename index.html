@@ -38,7 +38,14 @@
   #left { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
   #view { flex: 1; min-height: 240px; position: relative; outline: none; }
   #view canvas { display: block; }
-  #view.realctl { outline: 4px solid #d92d20; outline-offset: -4px; }   /* control mode: the programs move the real robot */
+  #view.realctl { outline: 4px solid #d92d20; outline-offset: -4px; }   /* digital twin: the programs move the real robot */
+  #view.shadowmode { outline: 4px solid #1f6fd6; outline-offset: -4px; }  /* shadow: the 3D arm shows the real robot */
+  #modebadge { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; pointer-events: none; max-width: 56%;
+    padding: 5px 12px; border-radius: 6px; font-size: 13px; line-height: 1.3; text-align: center; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
+  #modebadge b { font-size: 14px; letter-spacing: .5px; }
+  #modebadge.sim { background: rgba(255,255,255,.85); color: #444; }
+  #modebadge.shadow { background: #1f6fd6; color: #fff; }
+  #modebadge.twin { background: #d92d20; color: #fff; }
   #centreview { position: absolute; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; padding: 3px 8px; opacity: .9; }
   #event { position: absolute; left: 10px; bottom: 10px; background: rgba(20,30,45,.82); color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 13px; pointer-events: none; max-width: 70%; }
   #event:empty { display: none; }
@@ -185,6 +192,7 @@
         <span class="hint" id="jointnote">Works in learning mode (as in Lab 3 teach mode) or when no program is connected.</span></div>
       </details>
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
+      <div id="modebadge" class="sim"><b>SIMULATION</b> · programs move the 3D robot</div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
       <button id="centreview" title="Back to the starting view of the robot and the platform">⌖ Centre robot</button>
       <div id="event"></div>
@@ -210,7 +218,7 @@
           <button id="shadowbtn" title="Show the real robot's arm in the 3D view. Nothing is sent to the robot.">Start shadow</button>
           <button id="calbtn" hidden title="Start the real robot's automatic calibration (asks first; the robot moves)">Calibrate robot</button>
           <span class="hint">Shadow: the 3D arm follows the real arm. The page only reads the robot; it moves it only to calibrate, after you say yes.</span></div>
-        <div class="row"><label title="Off: programs on this page use the simulated robot. On: they move the real robot (asks first)."><input type="checkbox" id="realctl"> <b>Control the real robot</b></label>
+        <div class="row"><label title="Off: programs on this page use the simulated robot. On: they move the real robot (asks first)."><input type="checkbox" id="realctl"> <b>Digital twin: control the real robot</b></label>
           <span class="hint">Programs on this page then move the REAL robot (needs the shadow on and a calibrated robot). Stop cancels the move.</span></div>
         <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
           <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
@@ -274,7 +282,8 @@
       <ul>
         <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, type your robot's IP address and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot. If the robot is not calibrated, the page asks whether to calibrate it (the robot moves for about 30 s); <b>Calibrate robot</b> asks again. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
         <li>If the robot is not calibrated, the 3D arm does not match the real one: the page says so.</li>
-        <li><b>Control the real robot</b> (with the shadow on): after a confirmation, the programs you run on this page move the real robot instead of the simulated one, and the 3D arm shows the real arm. Keep at least 30 cm away; close any other program connected to the robot; <b>Stop</b> cancels the robot's move; the power switch is the emergency stop. Untick it, or stop the shadow, to go back to the simulated robot.</li>
+        <li>Three modes, shown at the top of the 3D view: <b>SIMULATION</b> (grey: programs move the 3D robot), <b>SHADOW</b> (blue frame: the 3D arm shows the real robot; programs on this page are blocked) and <b>DIGITAL TWIN</b> (red frame: programs move the real robot).</li>
+        <li><b>Digital twin: control the real robot</b> (with the shadow on): after a confirmation, the programs you run on this page move the real robot instead of the simulated one, and the 3D arm shows the real arm. Keep at least 30 cm away; close any other program connected to the robot; <b>Stop</b> cancels the robot's move; the power switch is the emergency stop. Untick it, or stop the shadow, to go back to the simulated robot.</li>
         <li><b>Camera</b>: plug the station's USB camera into this computer, press <b>Find USB cameras</b> (allow the camera), and choose it. The programs and the preview then use the real camera.</li>
       </ul>
       <h3>Differences from the lab</h3>
@@ -289,6 +298,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-110526"></script>
+<script type="module" src="app.js?v=20261130-111007"></script>
 </body>
 </html>

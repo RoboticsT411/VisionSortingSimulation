@@ -8,10 +8,19 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261130-110526';
+import * as S from './scene.js?v=20261130-111007';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
+// The mode, always shown at the top of the 3D view: SIMULATION, SHADOW (blue frame) or DIGITAL TWIN (red frame).
+function showMode() {
+  const b = $('modebadge'), v = $('view'), ip = $('realip').value.trim();
+  const mode = control ? 'twin' : (ws ? 'shadow' : 'sim');
+  b.className = mode; v.classList.toggle('shadowmode', mode === 'shadow'); v.classList.toggle('realctl', mode === 'twin');
+  b.innerHTML = mode === 'twin' ? `<b>DIGITAL TWIN</b> · programs move the REAL robot ${ip}`
+    : mode === 'shadow' ? `<b>SHADOW</b> · showing the real robot ${ip} · read only`
+    : '<b>SIMULATION</b> · programs move the 3D robot';
+}
 
 // ---------------------------------------------------------------- shadow (rosbridge, read only)
 let ws = null, lastMsg = 0, watchdog = null, hw = {}, learning = null;
@@ -49,7 +58,7 @@ export function startShadow() {
     subscribe('/joint_states', 'sensor_msgs/JointState', 40);
     subscribe('/niryo_one/hardware_status', 'niryo_one_msgs/HardwareStatus', 1000);
     subscribe('/niryo_one/learning_mode', 'std_msgs/Bool', 200);
-    S.setShadow(true);
+    S.setShadow(true); showMode();
     lastMsg = performance.now();
     $('shadowbtn').textContent = 'Stop shadow';
     say(`Connected to ${ip}. Waiting for the robot's joints...`, 'ok');
@@ -71,7 +80,7 @@ export function startShadow() {
       if (j.some(v => typeof v !== 'number' || !isFinite(v))) return;
       S.shadowJoints(j); lastJoints = j;
       lastMsg = performance.now();
-      say((control ? `CONTROL of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
+      say((control ? `DIGITAL TWIN of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
           `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || calibrating || control ? 'bad' : 'ok');
     } else if (m.topic === '/niryo_one/hardware_status') {
       hw = m.msg || {};
@@ -96,7 +105,7 @@ export function stopShadow(quiet) {
   if (w) { try { w.onclose = null; w.close(); } catch (e) {} }
   if (S.robot.shadow) S.setShadow(false);
   hw = {}; learning = null; calOffered = false; calibrating = false; $('calbtn').hidden = true;
-  $('shadowbtn').textContent = 'Start shadow';
+  $('shadowbtn').textContent = 'Start shadow'; showMode();
   if (!quiet) say('Shadow stopped. The 3D arm is the simulated robot again.');
 }
 
@@ -224,21 +233,21 @@ async function startControl() {
   const missing = !listed ? [] : Object.values(SRV).filter(n => !lastList.services.includes(n))
     .concat([ACTION + '/goal', ACTION + '/result'].filter(n => !lastList.topics.includes(n)));
   if (missing.length) { say('Control is not possible: the robot does not have ' + missing.join(', ') + '. Send this message to the technician.', 'bad'); return false; }
-  if (!confirm(`Control the REAL robot at ${$('realip').value.trim()}?\n\nThe programs you run on this page will move it.\n` +
+  if (!confirm(`DIGITAL TWIN: control the REAL robot at ${$('realip').value.trim()}?\n\nThe programs you run on this page will move it.\n` +
     (listed ? '' : '(The robot did not list its commands, so they could not be checked first.)\n') + `- Keep at least 30 cm away from the robot.\n- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- Stop on this page cancels the robot's move; the power switch is the emergency stop.`)) return false;
   rb({ op: 'advertise', topic: ACTION + '/goal', type: 'niryo_one_msgs/RobotMoveActionGoal' });
   rb({ op: 'advertise', topic: ACTION + '/cancel', type: 'actionlib_msgs/GoalID' });
   subscribe(ACTION + '/result', 'niryo_one_msgs/RobotMoveActionResult', 0);
   subscribe('/niryo_one/robot_state', 'niryo_one_msgs/RobotState', 100);
-  control = true; S.setRealControl(realCommand); document.getElementById('view').classList.add('realctl');
-  say(`CONTROL of ${$('realip').value.trim()}: the programs on this page move the real robot. Keep at least 30 cm away. Stop = cancel the move.`, 'bad');
+  control = true; S.setRealControl(realCommand); showMode();
+  say(`DIGITAL TWIN of ${$('realip').value.trim()}: the programs on this page move the real robot. Keep at least 30 cm away. Stop = cancel the move.`, 'bad');
   return true;
 }
 function stopControl(quiet) {
   if (!control) return;
-  stopRealMotion(); control = false; S.setRealControl(null); document.getElementById('view').classList.remove('realctl');
+  stopRealMotion(); control = false; S.setRealControl(null); showMode();
   for (const f of Object.values(goals)) f({ ok: false, data: 'control stopped' }); goals = {};
-  if (!quiet) say('Control stopped: the programs use the simulated robot again (the shadow still shows the real arm).');
+  if (!quiet) say('Digital twin stopped: the programs use the simulated robot again (the shadow still shows the real arm).');
 }
 let lastList = { services: [], topics: [] };
 

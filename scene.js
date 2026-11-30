@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-110526';
+import * as ARM from './arm.js?v=20261130-111007';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -535,7 +535,7 @@ export function shadowJoints(j, gripperOpen) {
 let realControl = null;
 export function setRealControl(fn) {
   realControl = fn; robot.realControl = !!fn;
-  changed(fn ? 'CONTROL: the programs now move the REAL robot. Keep at least 30 cm away.' : 'Control of the real robot stopped.');
+  changed(fn ? 'DIGITAL TWIN: the programs now move the REAL robot. Keep at least 30 cm away.' : 'Digital twin stopped: the programs use the simulated robot again.');
 }
 export async function robotCommand(cmd, args) {
   const ok = { ok: true, data: null };
