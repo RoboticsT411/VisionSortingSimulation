@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-133447';
+import * as ARM from './arm.js?v=20261130-134538';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -588,9 +588,33 @@ export async function robotCommand(cmd, args) {
     if (r.ok && cmd === 'set_learning_mode') robot.learning = !!args[0];
     return r;
   }
+  if (leadHook && !robot.shadow) {
+    // SIMULATION LEADS: real robots (Also move) copy the 3D robot
+    if (cmd === 'followers:list') return { ok: true, data: leadHook.list() };
+    if (cmd.startsWith('followers:')) {
+      const bad = await leadHook.send(cmd.slice(10), args || []);
+      return bad.length ? { ok: false, data: bad.join('; ') } : { ok: true, data: null };
+    }
+    if (cmd.startsWith('master:')) return simCommand(cmd.slice(7), args);
+    if (leadHook.shared(cmd) && robot.connected) {
+      const [r, bad] = await Promise.all([simCommand(cmd, args), leadHook.send(cmd, args || [])]);
+      if (bad.length) changed('Real robots: ' + bad.join('; '));
+      return r;
+    }
+    const r = await simCommand(cmd, args);
+    if (cmd === 'connect' && r.ok) r.data += ' + real robots ' + leadHook.list().join(', ') + ' copying it';
+    return r;
+  }
   if (cmd === 'followers:list') return { ok: true, data: [] };
-  if (cmd.startsWith('followers:')) return { ok: false, data: 'no other robots: they need the DIGITAL TWIN with robots ticked under "Also move" (Real robot and camera)' };
+  if (cmd.startsWith('followers:')) return { ok: false, data: 'no other robots: tick them under "Also move" (Real robot and camera) and connect them' };
   if (cmd.startsWith('master:')) cmd = cmd.slice(7);
+  return simCommand(cmd, args);
+}
+// Simulation leads (real.js): { list(), shared(cmd), send(cmd, args) -> failures }, or null.
+let leadHook = null;
+export function setLeadFollowers(h) { leadHook = h; }
+async function simCommand(cmd, args) {
+  const ok = { ok: true, data: null };
   if (robot.shadow && cmd === 'connect')
     return { ok: false, data: 'the page is in SHADOW mode (the 3D arm shows a real robot). Press Stop shadow under "Real robot and camera" to use the simulated robot.' };
   if (cmd === 'connect') {

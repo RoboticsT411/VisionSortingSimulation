@@ -215,7 +215,8 @@
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
       <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
-        <div class="row">Robot IP <input id="realip" placeholder="192.168.1.102" title="The IP address on the label of your platform">
+        <div class="row">Master robot <select id="realsel" title="The robot the 3D arm shows (shadow) and the one you move by hand in Follow Mode"></select>
+          <input id="realip" placeholder="192.168.1.102" title="The IP address on the label of your platform" hidden>
           <button id="shadowbtn" title="Show the real robot's arm in the 3D view. Nothing is sent to the robot.">Start shadow</button>
           <button id="calbtn" hidden title="Start the real robot's automatic calibration (asks first; the robot moves)">Calibrate robot</button>
           <span class="hint">Shadow: the 3D arm follows the real arm. The page only reads the robot; it moves it only to calibrate, after you say yes.</span></div>
@@ -223,7 +224,8 @@
           <span class="hint">Programs on this page then move the REAL robot (needs the shadow on and a calibrated robot). Stop cancels the move.</span></div>
         <div class="row" id="alsomove" title="Other robots that do what the program does, in step with the shadow robot (Repeat, Camera Tracking; Follow Mode in OPEN-DAY copies the shadow robot)">Also move <span id="alsoboxes"></span>
           <input id="alsoips" placeholder="other IPs" style="width:120px" title="More IP addresses, separated by commas">
-          <span class="hint">These robots do what the program does too (ticking one while the digital twin is on adds it).</span></div>
+          <button id="alsoconnect" title="Without a shadow: these real robots copy the 3D robot (programs, and OPEN-DAY Follow Mode with the joint sliders)">Connect them (simulation leads)</button>
+          <span class="hint">With the digital twin they copy the shadow robot; without a shadow, Connect makes them copy the 3D robot.</span></div>
         <div class="row"><span id="alsostatus"></span></div>
         <div class="row">Camera <select id="camsel" title="Camera used by the programs and the preview"><option value="sim">Simulated station camera</option></select>
           <button id="camfind" title="Ask for camera access, then list the USB cameras">Find USB cameras</button>
@@ -285,7 +287,7 @@
       </ul>
       <h3>Real robot and camera (in the lab)</h3>
       <ul>
-        <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, type your robot's IP address and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot. If the robot is not calibrated, the page asks whether to calibrate it (the robot moves for about 30 s); <b>Calibrate robot</b> asks again. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
+        <li>On the robots' Wi-Fi, open <b>Real robot and camera</b>, choose your robot in <b>Master robot</b> (or Other IP...) and press <b>Start shadow</b>: the 3D arm follows the real arm. The page only reads the robot. If the robot is not calibrated, the page asks whether to calibrate it (the robot moves for about 30 s); <b>Calibrate robot</b> asks again. Chrome or Edge asks once to "connect to devices on your local network": press <b>Allow</b>. You can run the lab programs in PyCharm at the same time.</li>
         <li>If the robot is not calibrated, the 3D arm does not match the real one: the page says so.</li>
         <li>Three modes, shown at the top of the 3D view: <b>SIMULATION</b> (grey: programs move the 3D robot), <b>SHADOW</b> (blue frame: the 3D arm shows the real robot; programs on this page are blocked) and <b>DIGITAL TWIN</b> (red frame: programs move the real robot).</li>
         <li><b>Also move</b> (tick before the digital twin): other robots, by IP, that do the same moves at the same time as the shadow robot (calibrated first if needed, after you say yes). In <code>OPEN-DAY</code>, Follow Mode makes them copy the shadow robot moved by hand.</li>
@@ -304,6 +306,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-133447"></script>
+<script type="module" src="app.js?v=20261130-134538"></script>
 </body>
 </html>

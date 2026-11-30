@@ -8,20 +8,22 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as F from './followers.js?v=20261130-133447';
-import * as S from './scene.js?v=20261130-133447';
+import * as F from './followers.js?v=20261130-134538';
+import * as S from './scene.js?v=20261130-134538';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
 // The mode, always shown at the top of the 3D view: SIMULATION, SHADOW (blue frame) or DIGITAL TWIN (red frame).
 function showMode() {
-  const b = $('modebadge'), v = $('view'), ip = $('realip').value.trim();
-  const mode = control ? 'twin' : (ws ? 'shadow' : 'sim');
-  b.className = mode; v.classList.toggle('shadowmode', mode === 'shadow'); v.classList.toggle('realctl', mode === 'twin');
-  const n = F.followers.length;
+  const b = $('modebadge'), v = $('view'), ip = $('realip').value.trim(), n = F.followers.length;
+  const mode = control ? 'twin' : (ws ? 'shadow' : (lead ? 'lead' : 'sim'));
+  b.className = mode === 'lead' ? 'twin' : mode;
+  v.classList.toggle('shadowmode', mode === 'shadow'); v.classList.toggle('realctl', mode === 'twin' || mode === 'lead');
   b.innerHTML = mode === 'twin' ? `<b>DIGITAL TWIN</b> · programs move the REAL robot ${ip}` + (n ? ` + ${n} other robot${n > 1 ? 's' : ''}` : '')
+    : mode === 'lead' ? `<b>SIMULATION LEADS</b> · real robots ${F.followers.map(r => r.ip.split('.').pop()).join(', ')} copy the programs`
     : mode === 'shadow' ? `<b>SHADOW</b> · showing the real robot ${ip} · read only`
     : '<b>SIMULATION</b> · programs move the 3D robot';
+  if ($('alsoconnect')) { $('alsoconnect').hidden = !!ws; $('alsoconnect').textContent = lead ? 'Disconnect them' : 'Connect them (simulation leads)'; }
 }
 
 // ---------------------------------------------------------------- shadow (rosbridge, read only)
@@ -43,6 +45,7 @@ function describe() {
 export function startShadow() {
   const ip = $('realip').value.trim();
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { say('Type the robot\'s IP address, e.g. 192.168.1.102 (on the label of your platform).', 'bad'); return; }
+  stopLead(true);
   stopShadow(true);
   say(`Connecting to ${ip}:9090... (Chrome or Edge may ask to "connect to devices on your local network": press Allow)`);
   try {
@@ -144,6 +147,7 @@ function sendGoal(cmd, timeout = 60000) {
 }
 let stoppedAt = 0;
 export function stopRealMotion() {
+  if (lead) { F.cancelFollowers(); say('STOP sent: the real robots cancel their moves.', 'bad'); return; }
   if (!control) return;
   stoppedAt = performance.now();         // moves asked for in the next 2 s (while the program stops) are refused
   rb({ op: 'publish', topic: ACTION + '/cancel', msg: { id: '', stamp: { secs: 0, nsecs: 0 } } });   // empty id = cancel every goal
@@ -270,8 +274,8 @@ function showAlso() {
 }
 // Ticking or unticking a robot under Also move while the digital twin is on
 async function alsoChanged() {
-  if (!control) return;
-  const master = $('realip').value.trim(), want = alsoMove().filter(ip => ip !== master);
+  if (!control && !lead) return;
+  const master = control ? $('realip').value.trim() : '', want = alsoMove().filter(ip => ip !== master);
   const gone = F.followers.filter(r => !want.includes(r.ip)).map(r => r.ip);
   F.removeFollowers(want);
   for (const ip of Object.keys(alsoState)) if (!want.includes(ip)) delete alsoState[ip];
@@ -284,6 +288,7 @@ async function alsoChanged() {
     const left = await joinFollowers(add);
     if (left.length) say('Left out: ' + left.join(', '), 'bad');
   }
+  if (lead && !F.followers.length) { stopLead(); return; }
   showMode(); showAlso();
   if (gone.length) say(`No longer moved: ${gone.join(', ')}.`);
 }
@@ -301,8 +306,34 @@ async function calibrateMaster() {
   return { ok: false, data: ws ? 'calibration did not finish in 2 minutes' : 'connection closed' };
 }
 
+// ---------------------------------------------------------------- simulation leads
+// Without a shadow: the Also move robots copy the 3D robot. Programs' moves go to the 3D robot and to them at the
+// same time; in OPEN-DAY Follow Mode they copy the 3D robot moved with the joint sliders.
+let lead = false;
+async function startLead() {
+  const ips = alsoMove();
+  if (!ips.length) { say('Tick the real robots under Also move first.', 'bad'); return; }
+  if (!confirm(`SIMULATION LEADS: connect the REAL robots ${ips.join(', ')}?\n\nThe programs you run on this page will move them ` +
+      `as they move the 3D robot.\n- Keep at least 30 cm away from every robot.\n- Close any other program connected to them ` +
+      `(PyCharm, Niryo Studio).\n- Stop on this page cancels their moves; the power switches are the emergency stop.`)) return;
+  F.closeFollowers(); alsoState = {};
+  const left = await joinFollowers(ips);
+  if (!F.followers.length) { say('No robot could be connected' + (left.length ? ': ' + left.join(', ') : '') + '.', 'bad'); showMode(); return; }
+  lead = true;
+  S.setLeadFollowers({ list: () => F.followers.map(r => r.ip), shared: c => F.SHARED.has(c), send: (c, a) => F.toFollowers(c, a) });
+  showMode();
+  say(`SIMULATION LEADS: real robots ${F.followers.map(r => r.ip).join(', ')} copy the programs on this page. Keep at least 30 cm away.` +
+      (left.length ? ` Left out: ${left.join(', ')}.` : ''), 'bad');
+}
+function stopLead(quiet) {
+  if (!lead) return;
+  F.cancelFollowers(); F.closeFollowers(); lead = false; alsoState = {}; showAlso();
+  S.setLeadFollowers(null); showMode();
+  if (!quiet) say('Real robots disconnected: the programs move only the 3D robot.');
+}
+
 async function startControl() {
-  if (!ws || ws.readyState !== WebSocket.OPEN || !S.robot.shadow) { say('Start the shadow first (Robot IP, Start shadow).', 'bad'); return false; }
+  if (!ws || ws.readyState !== WebSocket.OPEN || !S.robot.shadow) { say('Start the shadow first (Master robot, Start shadow).', 'bad'); return false; }
   if (hw.calibration_needed) { say('The robot is NOT calibrated: press Calibrate robot first.', 'bad'); return false; }
   // the robot's own list of services and topics: everything control needs must be there
   lastList = { services: [], topics: [] };
@@ -448,6 +479,7 @@ function initAlso() {
 
 export function initReal() {
   initAlso();
+  $('alsoconnect').onclick = () => lead ? stopLead() : startLead();
   $('shadowbtn').onclick = () => (S.robot.shadow || ws) ? stopShadow() : startShadow();
   $('calbtn').onclick = () => calibrateReal();
   $('realctl').onchange = async () => {
@@ -464,7 +496,27 @@ export function initReal() {
     await listCameras();
     if (!stream) say('Cameras found: choose one in the Camera list.');
   };
-  try { const saved = localStorage.getItem('sim_real_ip'); if (saved) $('realip').value = saved; } catch (e) {}
-  $('realip').onchange = () => { try { localStorage.setItem('sim_real_ip', $('realip').value.trim()); } catch (e) {} };
+  // Master robot: a list of the lab robots, or "Other IP..." (typed in the box that then appears)
+  const sel = $('realsel');
+  sel.innerHTML = F.LAB_ROBOTS.map(ip => `<option value="${ip}">Robot ${ip.split('.').pop()} (${ip})</option>`).join('') +
+    '<option value="other">Other IP...</option>';
+  let saved = ''; try { saved = localStorage.getItem('sim_real_ip') || ''; } catch (e) {}
+  if (F.LAB_ROBOTS.includes(saved)) sel.value = saved; else if (saved) { sel.value = 'other'; $('realip').value = saved; }
+  const apply = () => {
+    const other = sel.value === 'other';
+    $('realip').hidden = !other;
+    if (!other) $('realip').value = sel.value;
+    for (const c of document.querySelectorAll('#alsoboxes input[type=checkbox]')) {
+      const isMaster = c.value === $('realip').value.trim();
+      c.disabled = isMaster; c.parentElement.title = isMaster ? 'This is the master robot' : 'Also move ' + c.value;
+    }
+    try { localStorage.setItem('sim_real_ip', $('realip').value.trim()); } catch (e) {}
+  };
+  const changed = () => {
+    apply();
+    if (ws || S.robot.shadow) { stopShadow(true); say(`Master robot changed to ${$('realip').value.trim()}: press Start shadow.`); }
+  };
+  sel.onchange = changed; $('realip').onchange = changed;
+  apply();
   listCameras();
 }
