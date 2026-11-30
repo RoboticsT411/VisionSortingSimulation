@@ -26,7 +26,7 @@ ROBOTS = {"Simulator": "simulator"}
 ROBOT_IP = "simulator"
 CUBE_SIZE_MM = 20                       # the simulator's cubes are 20 mm
 ZONE_PICK_OFFSET_MM = 6                 # a cube in the zone stands 6 mm higher than one in a hole
-CAMERA_POSITION_M = (0.40, -0.02, 0.47) # the simulated camera (x, y, height); measure it yourself as a check
+CAMERA_POSITION_M = (0.418, -0.02, 0.47) # the simulated camera (x, y, height); measure it yourself as a check
 PARALLAX_HEIGHT_MM = 10                 # the box found round a cube includes its sides: its centre is about half-way up
 '''
 

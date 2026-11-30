@@ -1,26 +1,27 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-172043';
+import * as ARM from './arm.js?v=20261130-175322';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
-// The lab board (Juan's measurements): 388 mm back to front, 259 mm across, 6 mm thick; the robot's right back
-// suction cup 30 mm from the back and right edges. Holes A, B, C (25 x 25 mm, 6 mm deep) as in the
-// Niryo One browser simulator. ArUco markers (DICT_4X4_50, 24 mm) on 29 mm paper, the far pair flush
+// The lab board (Juan's measurements): 388 mm back to front, 259 mm across, 6 mm thick. Measured on a real station
+// (30 Nov 2026): hole centres 335 mm from the board's back edge and 153.5 mm from the front of the robot's base (the
+// NIRYO ONE label, 71.5 mm in front of the base axis in Niryo's model), so 225 mm from the axis, which is 110 mm
+// from the back edge. Holes A, B, C 25 x 25 mm, 6 mm deep, 47 mm apart. ArUco markers (DICT_4X4_50, 24 mm) on 29 mm paper, the far pair flush
 // with the board's front edge; centres 140 mm back to front and 230 mm across (centred on the board),
 // as printed and measured in the lab (MARKER_LAYOUT_MM in config.py).
-const BOARD_X = [-0.128, 0.260], BOARD_Y = [-0.1425, 0.1165], PAPER = 0.029;
+const BOARD_X = [-0.110, 0.278], BOARD_Y = [-0.1425, 0.1165], PAPER = 0.029;
 const MX1 = BOARD_X[1] - PAPER / 2, MX0 = MX1 - 0.140, MYC = (BOARD_Y[0] + BOARD_Y[1]) / 2, MY0 = MYC - 0.115, MY1 = MYC + 0.115;
 export const GEO = {
   sheet: { xmin: BOARD_X[0], xmax: BOARD_X[1], ymin: BOARD_Y[0], ymax: BOARD_Y[1] },
   markers: { 3: [MX0, MY0], 2: [MX0, MY1], 0: [MX1, MY0], 1: [MX1, MY1] },
   markerMm: 24, paperMm: PAPER * 1000,
-  squares: { A: [0.2095, -0.063], B: [0.2095, -0.016], C: [0.2095, 0.031] },
+  squares: { A: [0.225, -0.063], B: [0.225, -0.016], C: [0.225, 0.031] },
   squareMm: 25, holeDepth: 0.006,   // holes cut through the 6 mm board
   circles: [],
   cube: 0.02,
   zone: { xmin: MX0 + 0.03, xmax: MX1 - 0.02, ymin: MY0 + 0.02, ymax: MY1 - 0.02 },   // where random cubes are placed: the pick zone (markers and A, B, C left out below)
-  camera: { pos: [0.40, -0.02, 0.47], look: [0.173, -0.013, 0.0], fov: 30 },
+  camera: { pos: [0.418, -0.02, 0.47], look: [0.191, -0.013, 0.0], fov: 30 },   // stand in front of the board (moves with it)
 };
 const ARUCO = { 0: [[0,0,0,0,0,0],[0,1,0,1,1,0],[0,0,1,0,1,0],[0,0,0,1,1,0],[0,0,0,1,0,0],[0,0,0,0,0,0]],
   1: [[0,0,0,0,0,0],[0,0,0,0,0,0],[0,1,1,1,1,0],[0,1,0,0,1,0],[0,1,0,1,0,0],[0,0,0,0,0,0]],
