@@ -83,7 +83,7 @@
   #controls .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   #controls button, #controls select, #controls input { font: inherit; font-size: 13px; padding: 3px 7px; }
   .chip { border: 1px solid #0003; border-radius: 12px; color: #111; cursor: pointer; min-width: 52px; }
-  .chip:nth-child(7) { color: #fff; }
+  .chip.darkchip { color: #fff; }
   .chip.otherchip { color: #fff; border-style: dashed; border-color: #fff8; }
   #right { display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
   #tabs { display: flex; border-bottom: 1px solid var(--line); }
@@ -221,12 +221,12 @@
     </div>
   </section>
   <section id="right">
-    <div id="tabs"><button id="tab-terminal" class="on">Terminal</button><button id="tab-files">Files and editor</button><button id="tab-help">How to use</button></div>
-    <div id="pane-terminal" class="pane" style="display:flex">
+    <div id="tabs"><button id="tab-terminal">Terminal</button><button id="tab-files" class="on">Files and editor</button><button id="tab-help">How to use</button></div>
+    <div id="pane-terminal" class="pane" style="display:none">
       <pre id="term"></pre>
       <div id="inputrow">input&gt; <input id="terminput" autocomplete="off"></div>
     </div>
-    <div id="pane-files" class="pane">
+    <div id="pane-files" class="pane" style="display:flex">
       <div id="filewrap">
         <div id="filecol"><div id="filebtns"><button id="newfile" title="New file in the selected folder">+ File</button><button id="newfolder" title="New folder">+ Folder</button><button id="renamefile" title="Rename or move the selected file or folder">Rename</button><button id="deletefile" title="Delete the selected file or folder">Delete</button></div><ul id="files"></ul></div>
         <div id="editwrap">
@@ -288,6 +288,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-090630"></script>
+<script type="module" src="app.js?v=20261130-101537"></script>
 </body>
 </html>
