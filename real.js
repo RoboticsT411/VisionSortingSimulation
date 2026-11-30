@@ -2,12 +2,13 @@
 //
 // Shadow: the page connects to a real Niryo One's rosbridge (ws://<robot IP>:9090), the same connection the
 // ROS exercise's shadow.py uses, and the 3D arm follows the real arm's joints. Nothing is sent to the robot
-// except subscriptions: the robot is never commanded from here.
+// except subscriptions, and one exception: if the robot needs calibrating, the page offers to start its
+// calibration (only after the user says yes in a dialog, or presses Calibrate robot).
 //
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as S from './scene.js?v=20261130-103238';
+import * as S from './scene.js?v=20261130-110049';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
@@ -22,8 +23,8 @@ function subscribe(topic, type, throttle) {
 
 function describe() {
   const parts = [];
-  if (hw.calibration_needed) parts.push('NOT CALIBRATED: the 3D arm will not match until the robot is calibrated (ask the technician)');
-  else if (hw.calibration_in_progress) parts.push('calibrating...');
+  if (calibrating || hw.calibration_in_progress) parts.push('CALIBRATING: the real robot is moving, keep at least 30 cm away');
+  else if (hw.calibration_needed) parts.push('NOT CALIBRATED: press Calibrate robot (the 3D arm will not match until the robot is calibrated)');
   if (learning !== null) parts.push(learning ? 'learning mode ON' : 'learning mode off');
   return parts.join(' · ');
 }
@@ -71,9 +72,12 @@ export function startShadow() {
       S.shadowJoints(j); lastJoints = j;
       lastMsg = performance.now();
       say((control ? `CONTROL of ${ip} (programs move the real robot; keep 30 cm away): ` : `SHADOW of ${ip}: `) + (describe() || 'following the real arm') +
-          `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || control ? 'bad' : 'ok');
+          `   [${j.map(v => v.toFixed(2)).join(', ')}]`, hw.calibration_needed || calibrating || control ? 'bad' : 'ok');
     } else if (m.topic === '/niryo_one/hardware_status') {
       hw = m.msg || {};
+      $('calbtn').hidden = !hw.calibration_needed || calibrating;
+      // once per connection, shortly after it starts: offer to calibrate a robot that needs it
+      if (hw.calibration_needed && !calOffered && !calibrating) { calOffered = true; setTimeout(() => { if (hw.calibration_needed && ws) calibrateReal(); }, 1500); }
     } else if (m.topic === '/niryo_one/learning_mode') {
       learning = !!(m.msg && m.msg.data);
     }
@@ -91,7 +95,7 @@ export function stopShadow(quiet) {
   const w = ws; ws = null;
   if (w) { try { w.onclose = null; w.close(); } catch (e) {} }
   if (S.robot.shadow) S.setShadow(false);
-  hw = {}; learning = null;
+  hw = {}; learning = null; calOffered = false; calibrating = false; $('calbtn').hidden = true;
   $('shadowbtn').textContent = 'Start shadow';
   if (!quiet) say('Shadow stopped. The 3D arm is the simulated robot again.');
 }
@@ -186,9 +190,33 @@ async function realCommand(cmd, a) {
   return { ok: false, data: 'command not available on the real robot from the browser: ' + cmd };
 }
 
+// ---------------------------------------------------------------- calibration (asks first)
+let calOffered = false, calibrating = false;
+export async function calibrateReal() {
+  if (!ws || ws.readyState !== WebSocket.OPEN || calibrating) return;
+  const ip = $('realip').value.trim();
+  if (!confirm(`The robot at ${ip} is NOT calibrated.\n\nCalibrate it now? The REAL robot moves: axes 1, 2 and 3 go to their limits and back ` +
+    `(about 30 s), then it goes to its resting position.\n- Clear the space around the arm and keep at least 30 cm away.\n` +
+    `- Close any other program connected to this robot (PyCharm, Niryo Studio).\n- The power switch is the emergency stop.\n\n` +
+    `Cancel = not now (press Calibrate robot later).`)) { say(`SHADOW of ${ip}: ${describe()}`, 'bad'); return; }
+  calibrating = true; $('calbtn').hidden = true;
+  say(`CALIBRATING ${ip}: the real robot is moving. Keep at least 30 cm away.`, 'bad');
+  const r = await callService(SRV.calibrate, { value: 1 }, 15000);      // 1 = automatic calibration
+  if (!r.ok) { calibrating = false; $('calbtn').hidden = !hw.calibration_needed; say(`Calibration not started: ${r.data}. Ask the technician.`, 'bad'); return; }
+  const t0 = performance.now();
+  while (ws && performance.now() - t0 < 120000) {
+    await new Promise(z => setTimeout(z, 500));
+    if (!hw.calibration_in_progress && !hw.calibration_needed && performance.now() - t0 > 3000) break;
+  }
+  calibrating = false;
+  if (!ws) return;
+  if (hw.calibration_needed) { $('calbtn').hidden = false; say(`Calibration of ${ip} did not finish: check the robot (LED, power) and try again, or ask the technician.`, 'bad'); }
+  else say(`${ip} calibrated: the 3D arm now follows the real arm.`, 'ok');
+}
+
 async function startControl() {
   if (!ws || ws.readyState !== WebSocket.OPEN || !S.robot.shadow) { say('Start the shadow first (Robot IP, Start shadow).', 'bad'); return false; }
-  if (hw.calibration_needed) { say('The robot is NOT calibrated: calibrate it first (technician, PyCharm or Niryo Studio).', 'bad'); return false; }
+  if (hw.calibration_needed) { say('The robot is NOT calibrated: press Calibrate robot first.', 'bad'); return false; }
   // the robot's own list of services and topics: everything control needs must be there
   lastList = { services: [], topics: [] };
   await callService('/rosapi/services', {}, 4000); await callService('/rosapi/topics', {}, 4000);
@@ -307,6 +335,7 @@ export function cameraGet(prop) {
 // ---------------------------------------------------------------- page controls
 export function initReal() {
   $('shadowbtn').onclick = () => (S.robot.shadow || ws) ? stopShadow() : startShadow();
+  $('calbtn').onclick = () => calibrateReal();
   $('realctl').onchange = async () => {
     if ($('realctl').checked) { if (!(await startControl())) $('realctl').checked = false; }
     else stopControl();

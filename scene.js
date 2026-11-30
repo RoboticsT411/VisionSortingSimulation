@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-103238';
+import * as ARM from './arm.js?v=20261130-110049';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -162,6 +162,7 @@ export function initScene(container, preview) {
   // table, mat, platform
   const table = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#b9a98c', roughness: 0.9 }));
   table.position.set(0.2, 0, -GEO.holeDepth - 0.0001); table.receiveShadow = true; scene.add(table);
+  benchLabel(-GEO.holeDepth);
     const s = GEO.sheet;
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(s.ymax - s.ymin, s.xmax - s.xmin),
     new THREE.MeshStandardMaterial({ map: platformTexture(), roughness: 0.85, alphaTest: 0.5 }));
@@ -210,6 +211,27 @@ export function setLighting(kind) {
   scene.add(lights.h); scene.add(lights.d);
 }
 // "Centre robot": back to the starting view of the station.
+// LSBU logo and lab name printed on the bench, in front of the platform. Layer 1: the 3D view sees it,
+// the station camera does not, so it never changes what the vision programs see.
+function benchLabel(z) {
+  const W = 1200, H = 620, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const img = new Image();
+  img.onload = () => {
+    const g = c.getContext('2d'), lw = 760, lh = lw * img.height / img.width;
+    g.globalAlpha = 0.9; g.drawImage(img, (W - lw) / 2, 10, lw, lh); g.globalAlpha = 1;
+    g.fillStyle = '#1e1e1e'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.font = '600 64px Arial, Helvetica, sans-serif'; g.fillText('Electronics Laboratory', W / 2, lh + 50);
+    g.font = '54px Arial, Helvetica, sans-serif'; g.fillText('Juan Felipe Proaño Vasconez MEng', W / 2, lh + 145);
+    g.fillText('proanovj@lsbu.ac.uk', W / 2, lh + 215);
+    tex.needsUpdate = true;
+  };
+  img.src = new URL('./img/lsbu_logo.png', import.meta.url).href;
+  const w = 0.34, label = new THREE.Mesh(new THREE.PlaneGeometry(w, w * H / W),
+    new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false }));
+  label.position.set(-0.22, -0.28, z + 0.0003); label.rotation.z = 53 * Math.PI / 180;   // top left of the bench, level in the starting view
+  label.receiveShadow = true; label.layers.set(1); scene.add(label);
+}
 export function resetView() {
   userCam.position.set(0.95, -0.62, 0.72); userCam.up.set(0, 0, 1); controls.target.set(0.13, 0, 0.12); controls.update();
 }
