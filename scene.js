@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-104716';
+import * as ARM from './arm.js?v=20261201-113306';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -276,6 +276,11 @@ export function addCube(colour, x, y, yaw) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(GEO.cube, GEO.cube, GEO.cube),
     new THREE.MeshStandardMaterial({ color: COLOURS[colour] || colour, map: foam(), roughness: 0.95 }));
   m.castShadow = true; m.receiveShadow = true; m.userData.cube = c; c.mesh = m; scene.add(m);
+  // a thin darker outline on the edges, so stacked cubes read as separate cubes. Layer 1: only the 3D view
+  // shows it; the station camera (and so the vision programs) sees the cubes as before.
+  const edgeCol = new THREE.Color(COLOURS[colour] || colour).multiplyScalar(0.22);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: edgeCol }));
+  edges.scale.setScalar(1.002); edges.layers.set(1); edges.raycast = () => {}; m.add(edges);
   cubes.push(c); placeCube(c); return c;
 }
 function placeCube(c) { c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.order = 'ZYX'; c.mesh.rotation.set(c.tilt, 0, c.yaw); }
