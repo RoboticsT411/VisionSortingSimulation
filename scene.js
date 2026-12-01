@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261130-175322';
+import * as ARM from './arm.js?v=20261201-094359';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -136,6 +136,7 @@ export function initScene(container, preview) {
   controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12);
   controls.minDistance = 0.15; controls.maxDistance = 3;      // zooming can no longer lose the robot
   controls.enableZoom = false;      // the wheel zooms in even steps (setupPointer), whatever the mouse or touchpad sends
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };   // right-drag turns, left-drag pans (a left-drag that starts on a cube moves the cube)
   controls.update();
 
   const g = GEO.camera;
@@ -238,6 +239,11 @@ export function resetView() {
   userCam.position.set(0.95, -0.62, 0.72); userCam.up.set(0, 0, 1); controls.target.set(0.13, 0, 0.12); controls.update();
 }
 export function viewDistance() { return userCam.position.distanceTo(controls.target); }
+export function projectView(x, y, z) {      // a point's position on the screen (CSS pixels, for tests)
+  const v = new THREE.Vector3(x, y, z || 0).project(userCam), r = renderer.domElement.getBoundingClientRect();
+  return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];
+}
+export function viewState() { return { pos: userCam.position.toArray(), target: controls.target.toArray() }; }
 // The board seen from above, robot at the top, rulers readable (height fitted to the window's shape)
 export function boardView() {
   const s = GEO.sheet, cx = (s.xmin + s.xmax) / 2 + 0.01, cy = (s.ymin + s.ymax) / 2 - 0.035;

@@ -170,7 +170,7 @@
 </header>
 <main>
   <section id="left">
-    <div id="view" class="nocam" title="Drag to turn the view, right-drag to pan, wheel to zoom. Drag a cube to move it; Shift + wheel over a cube turns it; double-click a cube to remove it.">
+    <div id="view" class="nocam" title="Right-drag to turn the view, left-drag to pan, wheel to zoom. Drag a cube to move it; Shift + wheel over a cube turns it; double-click a cube to remove it.">
       <details id="jointbox" class="overlay"><summary><b>Move the joints by hand</b> <span class="hint">(teach mode)</span></summary>
         <div class="row">Step <select id="jointstep" title="How far one press of − or + moves a joint">
           <option value="0.001">0.001 rad (0.06°)</option><option value="0.005">0.005 rad (0.3°)</option>
@@ -277,7 +277,7 @@
       <p>Open <b>Files and editor</b>, choose a file, edit it and press Ctrl+S. <b>+ File</b> and <b>+ Folder</b> create new ones in the selected folder (type a path such as <code>LAB-5/main.py</code> to make the folder too); <b>Rename</b> also moves, or drag a file or folder onto another folder (onto the empty space below the list for the top level); <b>Delete</b> removes the selected file or folder. A new <code>.py</code> file appears in the Run list. Your files, dataset, model and results are kept <b>in this browser only</b>: nobody else sees them, and what you add, move or delete does not change anyone else's copy. Another browser or PC starts with fresh files, and clearing the browser's site data deletes yours, so use <b>Download project</b> to keep a copy or move it to a lab PC, and <b>Upload zip</b> to bring it back. <b>Upload zip</b> and <b>Upload folder</b> also load any other project with all its folders (a file with the same name is replaced; <code>.venv</code>, <code>__pycache__</code>, <code>.idea</code> and <code>.git</code> are skipped). The vision sorting project is in the <code>AI-VISION-SORTING</code> folder and the labs in <code>LAB-1</code> to <code>LAB-4</code>; files you delete or move stay that way, and <b>Put back the original program files</b> brings back every original file.</p>
       <h3>The station</h3>
       <ul>
-        <li>Drag the view to turn it, right-drag to pan, wheel to zoom.</li>
+        <li>Right-drag the view to turn it, left-drag to pan, wheel to zoom.</li>
         <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in. The <b>black (other)</b> and <b>brown (other)</b> cubes are for the "other" class in step 2 (key 0).</li>
         <li><b>Move the joints by hand</b> (top left of the 3D view) opens six joint sliders with − and + buttons (the Step list sets how far one press moves), and gripper buttons. It opens by itself when a program turns learning mode on. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
         <li>The small camera preview (top right of the 3D view) is hidden when the page opens, because the programs open their own camera windows. <b>Show camera</b> opens it; × hides it again.</li>
@@ -309,6 +309,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261130-175322"></script>
+<script type="module" src="app.js?v=20261201-094359"></script>
 </body>
 </html>
