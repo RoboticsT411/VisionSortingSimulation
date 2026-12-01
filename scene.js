@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-113516';
+import * as ARM from './arm.js?v=20261201-114415';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -284,7 +284,11 @@ export function addCube(colour, x, y, yaw) {
   cubes.push(c); placeCube(c); return c;
 }
 function placeCube(c) { c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.order = 'ZYX'; c.mesh.rotation.set(c.tilt, 0, c.yaw); }
-function placeHeld() { const c = robot.held, f = toolFrame(); c.x = f.G[0]; c.y = f.G[1]; c.z = f.G[2]; c.yaw = fingerYaw() + c.heldYaw; c.tilt = 0; placeCube(c); }
+function placeHeld() {
+  const c = robot.held, f = toolFrame(), ha = c.heldA || 0, hy = c.heldY || 0;
+  c.x = f.G[0] + f.a[0] * ha + f.fy[0] * hy; c.y = f.G[1] + f.a[1] * ha + f.fy[1] * hy; c.z = f.G[2] + f.a[2] * ha + f.fy[2] * hy;
+  c.yaw = fingerYaw() + c.heldYaw; c.tilt = 0; placeCube(c);
+}
 export function removeCube(c) { if (selected === c) selected = null; scene.remove(c.mesh); cubes.splice(cubes.indexOf(c), 1); if (robot.held === c) robot.held = null; }
 const angleErr = (a, b) => { let d = ((a - b) % (Math.PI / 2) + Math.PI / 2) % (Math.PI / 2); if (d > Math.PI / 4) d -= Math.PI / 2; return d; };
 function freeSpot(margin) {
@@ -487,7 +491,10 @@ async function gripper(open) {
     const dx = c.x - f.G[0], dy = c.y - f.G[1], along = dx * ey[0] + dy * ey[1], across = -dx * ey[1] + dy * ey[0];
     if (Math.abs(across) <= 0.008 && Math.abs(along) <= 0.008 && Math.abs(err) <= 12 * Math.PI / 180 && best.dz <= 0.008) {
       robot.held = c; c.slot = null; c.heldYaw = c.yaw - fingerYaw() - err; width = GEO.cube;
-      c.x -= along * ey[0]; c.y -= along * ey[1];
+      // The cube stays where the fingers close on it: only the gap closing centres it between the fingers.
+      // Its offset along the tool axis (height) and along the fingers' width is kept while it is carried.
+      const d = [c.x - f.G[0], c.y - f.G[1], c.z - f.G[2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+      c.heldA = dot(d, f.a); c.heldY = dot(d, f.fy);
       msg = `Gripped the ${c.colour} cube` + (Math.abs(across) > 0.004 ? ` (${Math.round(Math.abs(across) * 1000)} mm off the middle of the fingers).` : '.');
     } else {
       // squeezed but not held: the fingers push it into line and it slips out

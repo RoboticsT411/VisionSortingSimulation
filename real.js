@@ -8,8 +8,8 @@
 // Camera: a USB camera (for example the station camera plugged into a laptop) replaces the simulated camera
 // for the programs and the preview. Settings the programs make (focus, exposure, white balance) are passed
 // to the camera where the browser allows it.
-import * as F from './followers.js?v=20261201-113516';
-import * as S from './scene.js?v=20261201-113516';
+import * as F from './followers.js?v=20261201-114415';
+import * as S from './scene.js?v=20261201-114415';
 
 const $ = id => document.getElementById(id);
 const say = (msg, cls) => { const el = $('realstatus'); el.textContent = msg; el.className = cls || ''; };
