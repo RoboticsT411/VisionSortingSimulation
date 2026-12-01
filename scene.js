@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-114415';
+import * as ARM from './arm.js?v=20261201-115116';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -892,7 +892,7 @@ function rulers(z) {
 // beside the board: X forward (red), Y to the robot's left (green), Z up (blue). The origin of the robot's
 // coordinates is the centre of its base, on the board.
 function axesMarker(z) {
-  const o = new THREE.Vector3(0.12, GEO.sheet.ymin - 0.10, z + 0.002), L = 0.08;
+  const o = new THREE.Vector3(0.12, GEO.sheet.ymin - 0.135, z + 0.002), L = 0.08;
   const arrow = (dir, col) => {      // a solid arrow (shaft and head), from o along dir
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, L - 0.018, 16), m); shaft.position.y = (L - 0.018) / 2;
@@ -913,7 +913,7 @@ function axesMarker(z) {
   g.fillText('Robot axes: X forward, Y left, Z up', 6, 6); g.font = '24px Arial'; g.fillText('(0, 0, 0) = centre of the robot base', 6, 50);
   const tc = new THREE.CanvasTexture(c); tc.colorSpace = THREE.SRGBColorSpace;
   const note = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.024), new THREE.MeshBasicMaterial({ map: tc, transparent: true, depthWrite: false }));
-  note.position.set(o.x + 0.03, o.y - 0.03, z + 0.0005);
+  note.position.set(o.x + 0.03, o.y - 0.08, z + 0.0005);
   const parts = [arrow(new THREE.Vector3(1, 0, 0), 0xd62728), arrow(new THREE.Vector3(0, 1, 0), 0x2ca02c), arrow(new THREE.Vector3(0, 0, 1), 0x1f77b4),
     label('X', '#d62728', o.clone().add(new THREE.Vector3(L + 0.016, 0, 0.004))),
     label('Y', '#2ca02c', o.clone().add(new THREE.Vector3(0, L + 0.016, 0.004))),
