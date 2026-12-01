@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261201-094359';
-import * as R from './real.js?v=20261201-094359';
-import * as UI from './ui.js?v=20261201-094359';
+import * as S from './scene.js?v=20261201-094715';
+import * as R from './real.js?v=20261201-094715';
+import * as UI from './ui.js?v=20261201-094715';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -40,6 +40,7 @@ $('terminput').addEventListener('keydown', e => {
 });
 function askInput(prompt) {
   if (prompt) out(prompt);
+  if (document.body.classList.contains('noside')) setHidden('noside', false);   // the program asks for input: show the terminal
   $('inputrow').classList.add('active'); $('terminput').focus(); if (!dockShown()) showTab('terminal');
   return new Promise(r => inputResolve = r);
 }
@@ -51,8 +52,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261201-094359').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261201-094359`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261201-094359');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261201-094715').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261201-094715`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261201-094715');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -396,6 +397,11 @@ for (const ev of ['pointerdown', 'wheel', 'dblclick', 'keydown', 'contextmenu'])
 addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
 for (const el of [document.body, document.documentElement, document.querySelector('main')])
   el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } });
+// Hide / show the controls under the 3D view and the panel on the right (remembered in this browser)
+function setHidden(cls, on) { document.body.classList.toggle(cls, on); try { localStorage.setItem('sim_' + cls, on ? '1' : '0'); } catch (e) {} }
+for (const cls of ['nocontrols', 'noside']) { try { if (localStorage.getItem('sim_' + cls) === '1') document.body.classList.add(cls); } catch (e) {} }
+$('hidecontrols').onclick = () => setHidden('nocontrols', true); $('showcontrols').onclick = () => setHidden('nocontrols', false);
+$('hideside').onclick = () => setHidden('noside', true); $('showside').onclick = () => setHidden('noside', false);
 const fitWindowsLayer = () => { $('windows').style.top = document.querySelector('header').offsetHeight + 'px'; };
 addEventListener('resize', fitWindowsLayer); new ResizeObserver(fitWindowsLayer).observe(document.querySelector('header'));
 // Program windows open to the right of the joint panel (open or closed), so it stays reachable.

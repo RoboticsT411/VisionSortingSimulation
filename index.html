@@ -56,6 +56,13 @@
   #previewbox button { position: absolute; right: 2px; top: 2px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; line-height: 1; padding: 2px 6px; cursor: pointer; border-radius: 3px; }
   #showcam { position: absolute; right: 10px; top: 10px; display: none; font-size: 12px; padding: 3px 8px; }
   #view.nocam #previewbox { display: none; } #view.nocam #showcam { display: block; }
+  /* hiding the controls under the 3D view, and the panel on the right (× on each; Show buttons on the 3D view) */
+  .hidebtn { position: absolute; right: 6px; top: 4px; font-size: 13px; line-height: 1; padding: 2px 6px; z-index: 2; }
+  #controls { position: relative; } #tabs { position: relative; }
+  #showbar { position: absolute; right: 10px; top: 40px; z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  #showbar button { display: none; font-size: 12px; padding: 3px 8px; opacity: .92; }
+  body.nocontrols #controls { display: none; } body.nocontrols #showcontrols { display: block; }
+  body.noside #right { display: none; } body.noside main { grid-template-columns: minmax(0, 1fr); } body.noside #showside { display: block; }
   #controls .hint { color: #555; font-size: 12px; }
   #jointsliders { display: grid; grid-template-columns: 52px 1fr 92px; gap: 2px 8px; align-items: center; font-size: 12.5px; margin: 6px 0; max-width: 620px; }
   #jointsliders input { width: 100%; padding: 0; }
@@ -195,12 +202,14 @@
       </details>
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
       <div id="modebadge" class="sim"><b>SIMULATION</b> · programs move the 3D robot</div>
+      <div id="showbar"><button id="showcontrols" title="Show the controls under the 3D view">Show controls</button><button id="showside" title="Show the Terminal, Files and editor, How to use panel">Show panel</button></div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
       <button id="boardview" title="The board from above with its rulers (robot at the top)">▦ Board from above</button>
       <button id="centreview" title="Back to the starting view of the robot and the platform">⌖ Centre robot</button>
       <div id="event"></div>
     </div>
     <div id="controls">
+      <button class="hidebtn" id="hidecontrols" title="Hide these controls (Show controls on the 3D view brings them back)">×</button>
       <div class="row"><b>Add a cube</b> to <select id="addwhere" title="Where a new cube goes: the pick zone, or straight into hole A, B or C (up to 3 per hole)"><option value="zone">the zone</option><option value="A">hole A</option><option value="B">hole B</option><option value="C">hole C</option></select>:<span id="chips" class="row"></span><button id="addother" title="A ball, bottle cap, toy brick or roll of tape: for the 'other' class. The black and brown cubes are also 'other'.">+ other object</button></div>
       <div class="row">
         <button id="random">New random scene</button>
@@ -240,7 +249,7 @@
     </div>
   </section>
   <section id="right">
-    <div id="tabs"><button id="tab-terminal">Terminal</button><button id="tab-files" class="on">Files and editor</button><button id="tab-help">How to use</button></div>
+    <div id="tabs"><button id="tab-terminal">Terminal</button><button id="tab-files" class="on">Files and editor</button><button id="tab-help">How to use</button><button class="hidebtn" id="hideside" title="Hide this panel: the 3D view gets the whole width (Show panel on the 3D view brings it back; a program that asks for input brings it back too)">×</button></div>
     <div id="pane-terminal" class="pane" style="display:none">
       <pre id="term"></pre>
       <div id="inputrow">input&gt; <input id="terminput" autocomplete="off"></div>
@@ -278,6 +287,7 @@
       <h3>The station</h3>
       <ul>
         <li>Right-drag the view to turn it, left-drag to pan, wheel to zoom.</li>
+        <li><b>×</b> at the top right of the controls (under the 3D view) or of this panel hides it, and the 3D view grows; <b>Show controls</b> / <b>Show panel</b> on the 3D view bring them back. A program that asks for input brings the panel back by itself.</li>
         <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in. The <b>black (other)</b> and <b>brown (other)</b> cubes are for the "other" class in step 2 (key 0).</li>
         <li><b>Move the joints by hand</b> (top left of the 3D view) opens six joint sliders with − and + buttons (the Step list sets how far one press moves), and gripper buttons. It opens by itself when a program turns learning mode on. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
         <li>The small camera preview (top right of the 3D view) is hidden when the page opens, because the programs open their own camera windows. <b>Show camera</b> opens it; × hides it again.</li>
@@ -309,6 +319,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261201-094359"></script>
+<script type="module" src="app.js?v=20261201-094715"></script>
 </body>
 </html>
