@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-094715';
+import * as ARM from './arm.js?v=20261201-100053';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -134,7 +134,7 @@ export function initScene(container, preview) {
   userCam = new THREE.PerspectiveCamera(45, 1, 0.01, 10); userCam.up.set(0, 0, 1); userCam.layers.enable(1);   // also sees the camera model
   userCam.position.set(0.95, -0.62, 0.72);
   controls = new OrbitControls(userCam, renderer.domElement); controls.target.set(0.13, 0, 0.12);
-  controls.minDistance = 0.15; controls.maxDistance = 3;      // zooming can no longer lose the robot
+  controls.minDistance = 0.05; controls.maxDistance = 3;      // zooming can no longer lose the robot
   controls.enableZoom = false;      // the wheel zooms in even steps (setupPointer), whatever the mouse or touchpad sends
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };   // right-drag turns, left-drag pans (a left-drag that starts on a cube moves the cube)
   controls.update();
@@ -757,6 +757,11 @@ export function jog(dx, dy, dz, dyaw) {
   robot.joints = j; updateArm(); return true;
 }
 export function toolPose() { return currentPose(); }
+// The grip point (between the finger tips) in robot coordinates and in board millimetres (from the back and right edges)
+export function gripPoint() {
+  const G = toolFrame().G, s = GEO.sheet;
+  return { x: G[0], y: G[1], z: G[2], back: (G[0] - s.xmin) * 1000, right: (G[1] - s.ymin) * 1000 };
+}
 function moveGripperTo(x, y) {
   const p = currentPose(), R = rpyToMat(0, Math.PI / 2, matToRpy(rpyToMat(p[3], p[4], p[5]))[2] || 0);
   const k = fk(robot.joints), down = rpyToMat(p[3], p[4], p[5]);
@@ -794,7 +799,7 @@ function setupPointer(el) {
     }
     drag = null; controls.enabled = true;
   });
-  // Wheel: zoom in or out by the same step every time (10 %), between 15 cm and 3 m from the point looked at.
+  // Wheel: zoom in or out by the same step every time (10 %), between 5 cm and 3 m from the point looked at.
   // Shift + wheel over a cube turns the cube 15° instead.
   el.addEventListener('wheel', e => {
     e.preventDefault();

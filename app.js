@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261201-094715';
-import * as R from './real.js?v=20261201-094715';
-import * as UI from './ui.js?v=20261201-094715';
+import * as S from './scene.js?v=20261201-100053';
+import * as R from './real.js?v=20261201-100053';
+import * as UI from './ui.js?v=20261201-100053';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -52,8 +52,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261201-094715').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261201-094715`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261201-094715');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261201-100053').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261201-100053`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261201-100053');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -388,7 +388,11 @@ setInterval(() => {
   wasLearning = S.robot.learning;
   const lock = !S.canJog(); $('jointbox').classList.toggle('locked', lock);
   for (const b of document.querySelectorAll('#jointsliders .jbtn, #jointbox .gonear, #xyzbtns .xyz')) b.disabled = lock;
-  if ($('jointbox').open) { const p = S.toolPose(); $('xyzpose').textContent = `x ${(p[0] * 1000).toFixed(1)}  y ${(p[1] * 1000).toFixed(1)}  z ${(p[2] * 1000).toFixed(1)} mm  ·  yaw ${(p[5] * 180 / Math.PI).toFixed(1)}°`; }
+  if ($('jointbox').open) {
+    const p = S.toolPose(), g = S.gripPoint();
+    $('xyzpose').textContent = `x ${(p[0] * 1000).toFixed(1)}  y ${(p[1] * 1000).toFixed(1)}  z ${(p[2] * 1000).toFixed(1)} mm  ·  yaw ${(p[5] * 180 / Math.PI).toFixed(1)}°`;
+    $('grippoint').textContent = `Grip point: x ${(g.x * 1000).toFixed(1)}  y ${(g.y * 1000).toFixed(1)}  z ${(g.z * 1000).toFixed(1)} mm · on the board ${g.back.toFixed(1)} from the back, ${g.right.toFixed(1)} from the right`;
+  }
   S.robot.joints.forEach((q, i) => { const [r, v] = sliders[i]; r.disabled = lock; if (document.activeElement !== r) r.value = q; v.textContent = q.toFixed(3); v.title = 'radians'; });
 }, 100);
 for (const ev of ['pointerdown', 'wheel', 'dblclick', 'keydown', 'contextmenu'])   // not move/up: the 3D view must see a drag end
