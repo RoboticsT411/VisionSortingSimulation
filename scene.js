@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-100053';
+import * as ARM from './arm.js?v=20261201-104716';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -601,6 +601,11 @@ export async function robotCommand(cmd, args) {
     if (robot.shadow || realControl) return { ok: false, data: 'the 3D view shows a real robot (shadow)' };
     if (cmd === 'sim:clear_cubes') { clearZone(); emptySquares(); return { ok: true, data: null }; }
     if (cmd === 'sim:put_cube') { addCube(String(args[0]), Number(args[1]), Number(args[2]), 0); return { ok: true, data: null }; }
+    if (cmd === 'sim:put_cube_under') {   // a cube exactly where the fingers close for this tool pose (colour, x, y, z, roll, pitch, yaw)
+      const [x, y, , r, p, yw] = args.slice(1).map(Number), R = rpyToMat(r, p, yw);
+      const o = add(col(R, 0), col(R, 2), ARM.GRIP[2] / ARM.GRIP[0]);
+      addCube(String(args[0]), x + ARM.GRIP[0] * o[0], y + ARM.GRIP[0] * o[1], yw || 0); return { ok: true, data: null };
+    }
     return { ok: false, data: 'unknown ' + cmd };
   }
   if (realControl) {
