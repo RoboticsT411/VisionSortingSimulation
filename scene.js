@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-113306';
+import * as ARM from './arm.js?v=20261201-113516';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -879,6 +879,39 @@ function rulers(z) {
   mc.rotation.z = Math.PI / 2;   // reads across, seen from above with the robot at the top (Board from above)
   mc.position.set(s.xmin + 0.05 + W * c.height / c.width / 2, s.ymin - a.h - 0.015 - W / 2, z + 0.0004);
   for (const m of [ma, mb, mc]) { m.layers.set(1); scene.add(m); rulerParts.push(m); }
+  axesMarker(z);
+}
+// The robot's X, Y, Z directions (as used by move_pose, Straight line and the Grip point), drawn on the bench
+// beside the board: X forward (red), Y to the robot's left (green), Z up (blue). The origin of the robot's
+// coordinates is the centre of its base, on the board.
+function axesMarker(z) {
+  const o = new THREE.Vector3(0.12, GEO.sheet.ymin - 0.10, z + 0.002), L = 0.08;
+  const arrow = (dir, col) => {      // a solid arrow (shaft and head), from o along dir
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, L - 0.018, 16), m); shaft.position.y = (L - 0.018) / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.018, 20), m); head.position.y = L - 0.009;
+    g.add(shaft, head); g.position.copy(o);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); return g;
+  };
+  const label = (text, col, pos) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+    g.fillStyle = col; g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 69);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.setScalar(0.026); sp.position.copy(pos); sp.renderOrder = 5;
+    return sp;
+  };
+  const c = document.createElement('canvas'); c.width = 560; c.height = 96;
+  const g = c.getContext('2d'); g.fillStyle = '#333'; g.font = '30px Arial'; g.textBaseline = 'top';
+  g.fillText('Robot axes: X forward, Y left, Z up', 6, 6); g.font = '24px Arial'; g.fillText('(0, 0, 0) = centre of the robot base', 6, 50);
+  const tc = new THREE.CanvasTexture(c); tc.colorSpace = THREE.SRGBColorSpace;
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.024), new THREE.MeshBasicMaterial({ map: tc, transparent: true, depthWrite: false }));
+  note.position.set(o.x + 0.03, o.y - 0.03, z + 0.0005);
+  const parts = [arrow(new THREE.Vector3(1, 0, 0), 0xd62728), arrow(new THREE.Vector3(0, 1, 0), 0x2ca02c), arrow(new THREE.Vector3(0, 0, 1), 0x1f77b4),
+    label('X', '#d62728', o.clone().add(new THREE.Vector3(L + 0.016, 0, 0.004))),
+    label('Y', '#2ca02c', o.clone().add(new THREE.Vector3(0, L + 0.016, 0.004))),
+    label('Z', '#1f77b4', o.clone().add(new THREE.Vector3(0, 0, L + 0.016))), note];
+  for (const p of parts) { p.traverse(q => q.layers.set(1)); scene.add(p); rulerParts.push(p); }
 }
 export function showRulers(on) { for (const m of rulerParts) m.visible = on; }
 export function showCameraModel(on) { for (const m of camModel) m.visible = on; }

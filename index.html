@@ -224,7 +224,7 @@
         Lighting <select id="light"><option value="closed">Blinds closed</option><option value="open">Blinds open</option><option value="lamp">Desk lamp (lighting test)</option></select>
         Robot speed <select id="speed"><option value="1">Real</option><option value="3">3×</option><option value="10">10×</option></select>
         <label title="The USB camera on its stand, in front of the platform"><input type="checkbox" id="cammodel" checked> Camera stand</label>
-        <label title="Rulers beside the board (mm from its back right corner) and where the robot and holes are, to compare with the real board"><input type="checkbox" id="rulers" checked> Rulers</label>
+        <label title="Rulers beside the board (mm from its back right corner), where the robot and holes are, and the robot's X (forward), Y (left) and Z (up) directions"><input type="checkbox" id="rulers" checked> Rulers and axes</label>
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
       <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
@@ -288,6 +288,7 @@
       <h3>The station</h3>
       <ul>
         <li>Right-drag the view to turn it, left-drag to pan, wheel to zoom.</li>
+        <li><b>Rulers and axes</b>: rulers beside the board (mm from its back right corner), and the robot's directions: <b>X</b> forward (red), <b>Y</b> to the robot's left (green), <b>Z</b> up (blue), measured from the centre of the robot base. These are the x, y, z of <code>move_pose</code>, Straight line and the Grip point.</li>
         <li><b>×</b> at the top right of the controls (under the 3D view) or of this panel hides it, and the 3D view grows; <b>Show controls</b> / <b>Show panel</b> on the 3D view bring them back. A program that asks for input brings the panel back by itself.</li>
         <li>Drag a cube to move it, hold Shift and use the wheel over a cube to turn it 15°, double-click it to remove it. Let go of a cube over hole A, B or C and it drops in; up to 3 cubes stack in each hole. "Add a cube to hole A" puts one straight in. The <b>black (other)</b> and <b>brown (other)</b> cubes are for the "other" class in step 2 (key 0).</li>
         <li><b>Move the joints by hand</b> (top left of the 3D view) opens six joint sliders with − and + buttons (the Step list sets how far one press moves), and gripper buttons. It opens by itself when a program turns learning mode on. They work while a program has learning mode on (Lab 3 teach mode: move the joints, then press s or g in the terminal), or when no program is connected.</li>
@@ -320,6 +321,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261201-113306"></script>
+<script type="module" src="app.js?v=20261201-113516"></script>
 </body>
 </html>
