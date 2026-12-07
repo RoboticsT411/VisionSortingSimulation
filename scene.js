@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261207-133647';
+import * as ARM from './arm.js?v=20261207-140830';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -32,21 +32,6 @@ export const COLOURS = { red: '#d42f27', orange: '#f0812a', yellow: '#f3d23c', g
   // not one of the sorting colours: cubes of these colours are labelled "other" (key 0) in step 2
   black: '#2a2a2c', brown: '#7a4b2c' };
 export const OTHER_COLOURS = ['black', 'brown'];
-// Green cubes: 'pale' (the first simulator green) or 'foam' (darker and more saturated, like the real foam cubes;
-// the default colour rule in step 3b recognises it). The page keeps 'pale' for a student who already has green
-// images in a dataset, so their trained model still sees the green it learned (app.js, chooseGreen).
-export const GREEN_SHADES = { pale: '#7f9c82', foam: '#4a8a55' };
-export let greenShade = 'pale';
-export function setGreenShade(name) {
-  if (!GREEN_SHADES[name]) return;
-  greenShade = name; COLOURS.green = GREEN_SHADES[name];
-  for (const c of cubes) if (c.colour === 'green' && c.mesh) {
-    c.mesh.material.color.set(COLOURS.green);
-    for (const ch of c.mesh.children) if (ch.isLineSegments) ch.material.color.set(new THREE.Color(COLOURS.green).multiplyScalar(0.22));
-  }
-  const chip = document.querySelector('#chips .chip[title^="Add a green"]'); if (chip) chip.style.background = COLOURS.green;
-}
-
 // Niryo One: Niryo's joint chain and meshes (arm.js). Poses are those of tool_link, as on the real robot.
 // Gripper 1: the grip point is 85 mm along the tool axis and 7.5 mm off it; fingers open to 27 mm.
 const OPEN = ARM.OPEN_MAX, FINGER_T = ARM.FINGER.t, FINGER_W = ARM.FINGER.w;
@@ -626,7 +611,6 @@ export async function robotCommand(cmd, args) {
   if (cmd.startsWith('sim:')) {      // the simulated scene only (demo set-up); nothing for real robots
     if (robot.shadow || realControl) return { ok: false, data: 'the 3D view shows a real robot (shadow)' };
     if (cmd === 'sim:clear_cubes') { clearZone(); emptySquares(); return { ok: true, data: null }; }
-    if (cmd === 'sim:green_shade') { setGreenShade(String(args[0])); return { ok: true, data: greenShade }; }
     if (cmd === 'sim:put_cube') { addCube(String(args[0]), Number(args[1]), Number(args[2]), 0); return { ok: true, data: null }; }
     if (cmd === 'sim:put_cube_under') {   // a cube exactly where the fingers close for this tool pose (colour, x, y, z, roll, pitch, yaw)
       const [x, y, , r, p, yw] = args.slice(1).map(Number), R = rpyToMat(r, p, yw);
