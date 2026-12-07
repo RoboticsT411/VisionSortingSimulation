@@ -43,6 +43,10 @@
   #modebadge { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; pointer-events: none; max-width: 56%;
     padding: 5px 12px; border-radius: 6px; font-size: 13px; line-height: 1.3; text-align: center; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
   #modebadge b { font-size: 14px; letter-spacing: .5px; }
+  #griphint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 6; pointer-events: none; max-width: 70%;
+    padding: 4px 10px; border-radius: 6px; font-size: 13px; color: #fff; display: none; text-align: center; }
+  #griphint.ok, #griphint.warn, #griphint.bad { display: block; }
+  #griphint.ok { background: rgba(22,128,61,.9); } #griphint.warn { background: rgba(180,83,9,.92); } #griphint.bad { background: rgba(185,28,28,.94); }
   #modebadge.sim { background: rgba(255,255,255,.85); color: #444; }
   #modebadge.shadow { background: #1f6fd6; color: #fff; }
   #modebadge.twin { background: #d92d20; color: #fff; }
@@ -203,6 +207,7 @@
       </details>
       <div id="previewbox"><canvas id="preview" width="320" height="180"></canvas><span>station camera</span><button id="hidecam" title="Hide the camera picture">×</button></div>
       <div id="modebadge" class="sim"><b>SIMULATION</b> · programs move the 3D robot</div>
+      <div id="griphint"></div>
       <div id="showbar"><button id="showcontrols" title="Show the controls under the 3D view">Show controls</button><button id="showside" title="Show the Terminal, Files and editor, How to use panel">Show panel</button></div>
       <button id="showcam" title="Show the station camera picture">Show camera</button>
       <button id="boardview" title="The board from above with its rulers (robot at the top)">▦ Board from above</button>
@@ -225,6 +230,7 @@
         Robot speed <select id="speed"><option value="1">Real</option><option value="3">3×</option><option value="10">10×</option></select>
         <label title="The USB camera on its stand, in front of the platform"><input type="checkbox" id="cammodel" checked> Camera stand</label>
         <label title="Rulers beside the board (mm from its back right corner), where the robot and holes are, and the robot's X (forward), Y (left) and Z (up) directions"><input type="checkbox" id="rulers" checked> Rulers and axes</label>
+        <label title="Near a cube: where the fingers should close (its middle) and how far they are from it. Carrying a cube over A, B or C: where to let it go and the gap to the cube below. Only in the 3D view."><input type="checkbox" id="griphints" checked> Grip hints</label>
         <label title="A program stopped without closing its connection blocks the robot for 15 s, as on the real robot"><input type="checkbox" id="problems" checked> Real-robot connection rules</label>
       </div>
       <details id="realbox"><summary><b>Real robot and camera</b> (in the lab, on the robots' Wi-Fi; Chrome or Edge)</summary>
@@ -321,6 +327,6 @@
 </main>
 <div id="windows"></div>
 <div id="voicebox"><b>Voice</b><span id="voicestate"></span><input id="voicetype" placeholder="or type a word, Enter"></div>
-<script type="module" src="app.js?v=20261201-115116"></script>
+<script type="module" src="app.js?v=20261207-133647"></script>
 </body>
 </html>

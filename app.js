@@ -1,6 +1,6 @@
-import * as S from './scene.js?v=20261201-115116';
-import * as R from './real.js?v=20261201-115116';
-import * as UI from './ui.js?v=20261201-115116';
+import * as S from './scene.js?v=20261207-133647';
+import * as R from './real.js?v=20261207-133647';
+import * as UI from './ui.js?v=20261207-133647';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -52,8 +52,8 @@ function workerCall(msg) { return new Promise(r => { const id = ++fileReq; fileW
 
 async function bootWorker(overwrite) {
   ready = false; setStatus('Starting Python...');
-  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261201-115116').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261201-115116`).then(r => r.json())]);
-  worker = new Worker('worker.js?v=20261201-115116');
+  const [shims, project] = await Promise.all([fetch('py/bundle.json?v=20261207-133647').then(r => r.json()), fetch(`project/${PACKAGE}.json?v=20261207-133647`).then(r => r.json())]);
+  worker = new Worker('worker.js?v=20261207-133647');
   worker.onmessage = onWorker;
   worker.postMessage({ type: 'boot', sabCtrl, sabData, sabEvt, sabIntr, pyodideURL: PYODIDE_URL, shims, projectFiles: project.files, overwrite: !!overwrite });
 }
@@ -154,10 +154,24 @@ $('restart').onclick = async () => { if (!confirm('Restart Python? A running pro
 let editorFile = null, editorDirty = false;
 // File tree: folders open and close; New file / New folder / Rename / Delete act on the selected item.
 const openDirs = new Set(); let selPath = '', selIsDir = false;
+// Green cubes: a student who already has green images in a dataset (collected with the first, pale green) keeps
+// the pale green, so their trained model still sees the green it learned. Everyone else gets the 'foam' green, like
+// the real cubes. Decided once per browser and then kept, so collecting green images later never changes it.
+function chooseGreen(paths) {
+  let shade = null;
+  try { shade = localStorage.getItem('sim_green'); } catch (e) {}
+  if (!shade) {
+    const hasGreen = paths.some(p => /^AI-VISION-SORTING\/dataset[^/]*\/green\/[^/]+\.(png|jpe?g)$/i.test(p));
+    shade = hasGreen ? 'pale' : 'foam';
+    try { localStorage.setItem('sim_green', shade); } catch (e) {}
+  }
+  if (S.greenShade !== shade) S.setGreenShade(shade);
+}
 async function refreshFiles() {
   if (!ready) return;
   const r = await workerCall({ type: 'listFiles' });
   const list = r.list, allDirs = r.dirs || []; fillPrograms(list.map(f => f[0]));
+  chooseGreen(list.map(f => f[0]));
   const ul = $('files'); ul.innerHTML = '';
   const kids = {};                           // folder -> {dirs:[], files:[[path,size]]}
   const node = d => (kids[d] = kids[d] || { dirs: new Set(), files: [] });
@@ -417,6 +431,9 @@ S.showCameraModel($('cammodel').checked);
 try { if (localStorage.getItem('sim_rulers') === '0') $('rulers').checked = false; } catch (e) {}
 S.showRulers($('rulers').checked);
 $('rulers').onchange = () => { S.showRulers($('rulers').checked); try { localStorage.setItem('sim_rulers', $('rulers').checked ? '1' : '0'); } catch (e) {} };
+try { if (localStorage.getItem('sim_griphints') === '0') $('griphints').checked = false; } catch (e) {}
+S.setGripHints($('griphints').checked);
+$('griphints').onchange = () => { S.setGripHints($('griphints').checked); try { localStorage.setItem('sim_griphints', $('griphints').checked ? '1' : '0'); } catch (e) {} };
 $('cammodel').onchange = () => { S.showCameraModel($('cammodel').checked); try { localStorage.setItem('sim_cammodel', $('cammodel').checked ? '1' : '0'); } catch (e) {} };
 for (const b of document.querySelectorAll('#jointbox .gonear')) b.onclick = () => S.goNear(b.dataset.sq);
 // straight-line buttons: one step a press, hold to repeat

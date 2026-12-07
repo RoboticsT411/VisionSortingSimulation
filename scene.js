@@ -1,6 +1,6 @@
 // 3D station: platform, markers, cubes, the Niryo One with Gripper 1, and the station camera.
 import * as THREE from 'three';
-import * as ARM from './arm.js?v=20261201-115116';
+import * as ARM from './arm.js?v=20261207-133647';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ---------------------------------------------------------------- geometry (metres, robot base frame)
@@ -32,6 +32,20 @@ export const COLOURS = { red: '#d42f27', orange: '#f0812a', yellow: '#f3d23c', g
   // not one of the sorting colours: cubes of these colours are labelled "other" (key 0) in step 2
   black: '#2a2a2c', brown: '#7a4b2c' };
 export const OTHER_COLOURS = ['black', 'brown'];
+// Green cubes: 'pale' (the first simulator green) or 'foam' (darker and more saturated, like the real foam cubes;
+// the default colour rule in step 3b recognises it). The page keeps 'pale' for a student who already has green
+// images in a dataset, so their trained model still sees the green it learned (app.js, chooseGreen).
+export const GREEN_SHADES = { pale: '#7f9c82', foam: '#4a8a55' };
+export let greenShade = 'pale';
+export function setGreenShade(name) {
+  if (!GREEN_SHADES[name]) return;
+  greenShade = name; COLOURS.green = GREEN_SHADES[name];
+  for (const c of cubes) if (c.colour === 'green' && c.mesh) {
+    c.mesh.material.color.set(COLOURS.green);
+    for (const ch of c.mesh.children) if (ch.isLineSegments) ch.material.color.set(new THREE.Color(COLOURS.green).multiplyScalar(0.22));
+  }
+  const chip = document.querySelector('#chips .chip[title^="Add a green"]'); if (chip) chip.style.background = COLOURS.green;
+}
 
 // Niryo One: Niryo's joint chain and meshes (arm.js). Poses are those of tool_link, as on the real robot.
 // Gripper 1: the grip point is 85 mm along the tool axis and 7.5 mm off it; fingers open to 27 mm.
@@ -189,7 +203,7 @@ export function initScene(container, preview) {
   const resize = () => { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); userCam.aspect = w / h; userCam.updateProjectionMatrix(); };
   new ResizeObserver(resize).observe(container); resize();
   setupPointer(container);
-  const loop = () => { stepAnim(); stepShadow(); controls.update(); renderer.render(scene, userCam); requestAnimationFrame(loop); };
+  const loop = () => { stepAnim(); stepShadow(); stepHints(); controls.update(); renderer.render(scene, userCam); requestAnimationFrame(loop); };
   loop();
   setInterval(drawPreview, 250);
 }
@@ -612,6 +626,7 @@ export async function robotCommand(cmd, args) {
   if (cmd.startsWith('sim:')) {      // the simulated scene only (demo set-up); nothing for real robots
     if (robot.shadow || realControl) return { ok: false, data: 'the 3D view shows a real robot (shadow)' };
     if (cmd === 'sim:clear_cubes') { clearZone(); emptySquares(); return { ok: true, data: null }; }
+    if (cmd === 'sim:green_shade') { setGreenShade(String(args[0])); return { ok: true, data: greenShade }; }
     if (cmd === 'sim:put_cube') { addCube(String(args[0]), Number(args[1]), Number(args[2]), 0); return { ok: true, data: null }; }
     if (cmd === 'sim:put_cube_under') {   // a cube exactly where the fingers close for this tool pose (colour, x, y, z, roll, pitch, yaw)
       const [x, y, , r, p, yw] = args.slice(1).map(Number), R = rpyToMat(r, p, yw);
@@ -920,6 +935,69 @@ function axesMarker(z) {
     label('Z', '#1f77b4', o.clone().add(new THREE.Vector3(0, 0, L + 0.016))), note];
   for (const p of parts) { p.traverse(q => q.layers.set(1)); scene.add(p); rulerParts.push(p); }
 }
+// ---------------------------------------------------------------- grip hints (3D view only)
+// Near a cube: a line round it at its middle height and an arrow pointing at it (where the fingers should close),
+// and a note: how far the fingers are from the middle. Carrying a cube over A, B or C: an outline where it should
+// be let go and the gap to the cube (or hole bottom) below. Layer 1: the station camera never sees them.
+// Not shown when the 3D arm is a real robot (shadow, digital twin).
+let hintsOn = true, hint = null;
+export function setGripHints(on) { hintsOn = on; }
+function makeHint() {
+  const g = new THREE.Group(), h = GEO.cube / 2 + 0.0025;
+  const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, y]) => new THREE.Vector3(x, y, 0))),
+    new THREE.LineBasicMaterial({ color: 0x22c55e }));
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 0), 0.03, 0x22c55e, 0.011, 0.008);
+  const ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(GEO.cube, GEO.cube, GEO.cube)),
+    new THREE.LineBasicMaterial({ color: 0x22c55e }));
+  for (const o of [ring, arrow, ghost]) { o.traverse(q => { q.layers.set(1); q.renderOrder = 6; if (q.material) { q.material.depthTest = false; q.material.transparent = true; } }); g.add(o); }
+  scene.add(g); hint = { ring, arrow, ghost, el: document.getElementById('griphint'), last: '' };
+}
+const HINT_COL = { ok: 0x22c55e, warn: 0xf59e0b, bad: 0xdc2626 };
+function stepHints() {
+  if (!hint) makeHint();
+  hint.ring.visible = hint.arrow.visible = hint.ghost.visible = false;
+  let text = '', col = 'ok';
+  if (hintsOn && !robot.shadow) {
+    const G = toolFrame().G;
+    if (robot.held) {
+      const c = robot.held;
+      let where = null;
+      for (const [sq, [x, y]] of Object.entries(GEO.squares)) { const d = Math.hypot(c.x - x, c.y - y); if (d < 0.03 && (!where || d < where.d)) where = { sq, x, y, d }; }
+      const level = where ? stackCount(where.sq) + 1 : 0;
+      if (where && level <= 3) {
+        const rest = -GEO.holeDepth + GEO.cube / 2 + (level - 1) * GEO.cube, gap = (c.z - rest) * 1000;
+        const below = level === 1 ? 'the bottom of the hole' : 'the cube below';
+        hint.ghost.position.set(where.x, where.y, rest + 0.003); hint.ghost.visible = true;
+        if (gap < -0.5) { text = `${(-gap).toFixed(0)} mm INTO ${below}: too low, a real cube would be squashed`; col = 'bad'; }
+        else if (gap < 1.5) { text = `touching ${below}: let go 2 to 4 mm higher`; col = 'warn'; }
+        else if (gap <= 6) { text = `let go here: ${gap.toFixed(0)} mm above ${below}`; col = 'ok'; }
+        else { text = `${gap.toFixed(0)} mm above ${below}: go down to 2 to 4 mm above it before letting go`; col = 'warn'; }
+        text = `Square ${where.sq}, level ${level}: ` + text;
+        if (where.d > 0.004) { text += ` · ${(where.d * 1000).toFixed(0)} mm off the middle of ${where.sq}`; if (col === 'ok') col = 'warn'; }
+      }
+    } else {
+      let best = null;
+      for (const c of cubes) {
+        if (c.shape || (c.slot && stackCount(c.slot.sq) !== c.slot.level)) continue;      // cubes only, top of a stack only
+        const dxy = Math.hypot(c.x - G[0], c.y - G[1]), dz = G[2] - c.z;
+        if (dxy < 0.03 && dz > -0.02 && dz < 0.06 && (!best || dxy < best.dxy)) best = { c, dxy, dz };
+      }
+      if (best) {
+        const c = best.c, off = best.dz * 1000;
+        hint.ring.position.set(c.x, c.y, c.z); hint.ring.rotation.set(0, 0, c.yaw); hint.ring.visible = true;
+        hint.arrow.position.set(c.x + 0.045, c.y, c.z); hint.arrow.visible = true;
+        if (Math.abs(off) <= 2) { text = 'Fingers at the middle of the cube: grip here'; col = 'ok'; }
+        else if (off > 0) { text = `Fingers ${off.toFixed(0)} mm above the middle of the cube (the arrow)` + (off <= 10 ? ': the cube would hang lower and be let go lower' : ''); col = 'warn'; }
+        else { text = `Fingers ${(-off).toFixed(0)} mm below the middle of the cube`; col = 'warn'; }
+        if (best.dxy > 0.005) text += ` · ${(best.dxy * 1000).toFixed(0)} mm off its centre`;
+      }
+    }
+  }
+  const c3 = HINT_COL[col];
+  hint.ring.material.color.setHex(c3); hint.ghost.material.color.setHex(c3); hint.arrow.setColor(c3);
+  if (hint.el && (text + col) !== hint.last) { hint.last = text + col; hint.el.textContent = text; hint.el.className = text ? col : ''; }
+}
+
 export function showRulers(on) { for (const m of rulerParts) m.visible = on; }
 export function showCameraModel(on) { for (const m of camModel) m.visible = on; }
 // A real USB camera (real.js) can replace the station camera: frames then come from it.
